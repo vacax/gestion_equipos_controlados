@@ -110,10 +110,12 @@ jacocoTestReport {
     }
 }
 
-// Regla de cobertura: al menos 90 % de líneas en los servicios (edu.pucmm.eict.gec.service y subpaquetes).
+// Reglas de cobertura (líneas): >= 90 % en los servicios (edu.pucmm.eict.gec.service y subpaquetes)
+// y >= 85 % en los reportes PDF (edu.pucmm.eict.gec.report).
 jacocoTestCoverageVerification {
     dependsOn 'test'
-    // Se restringe por directorio de clases: 'includes' de una regla BUNDLE no filtra clases (se compara con el nombre del bundle).
+    // Se restringe por directorio de clases: 'includes' de una regla BUNDLE no filtra clases (se compara con el nombre del bundle),
+    // por eso cada regla se evalúa en su propia tarea.
     classDirectories.setFrom(files(classDirectories.files.collect {
         fileTree(dir: it, include: 'edu/pucmm/eict/gec/service/**')
     }))
@@ -128,4 +130,26 @@ jacocoTestCoverageVerification {
         }
     }
 }
+
+tasks.register('jacocoReportCoverageVerification', JacocoCoverageVerification) {
+    description = 'Cobertura mínima de los reportes PDF (edu.pucmm.eict.gec.report).'
+    group = 'verification'
+    dependsOn 'test'
+    executionData.setFrom(tasks.named('test').get().extensions.getByType(JacocoTaskExtension).destinationFile)
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(files(sourceSets.main.output.classesDirs.files.collect {
+        fileTree(dir: it, include: 'edu/pucmm/eict/gec/report/**')
+    }))
+    violationRules {
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.85
+            }
+        }
+    }
+}
+check.dependsOn jacocoReportCoverageVerification
 check.dependsOn jacocoTestCoverageVerification
