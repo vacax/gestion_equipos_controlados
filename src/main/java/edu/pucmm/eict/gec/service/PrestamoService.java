@@ -138,6 +138,10 @@ public class PrestamoService {
                 if (!equipo.isHabilitado()) {
                     throw new ReglaNegocioException("El equipo \"" + equipo.getNombre() + "\" está deshabilitado");
                 }
+                if (equipo.isRequiereSerial()) {   // R-24a
+                    throw new ReglaNegocioException("El equipo \"" + equipo.getNombre()
+                            + "\" requiere indicar el serial de cada unidad");
+                }
                 long yaTomadas = tomadas.values().stream()
                         .filter(u -> u.getEquipo().getId().equals(equipo.getId())).count();
                 // Se piden unidades de más para poder descartar las que otras líneas ya tomaron.

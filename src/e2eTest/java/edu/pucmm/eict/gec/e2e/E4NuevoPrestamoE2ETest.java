@@ -109,4 +109,48 @@ class E4NuevoPrestamoE2ETest extends E2EBase {
             liberarPrestamo(registrado.id());
         }
     }
+
+    @Test
+    @DisplayName("E4: equipo con serial -> se elige el equipo y luego el serial (sin cantidad); sin serial -> cantidad (R-24a)")
+    void equipoConSerialSeEligeSerial() {
+        entrarComoAdmin();
+        Fixture fixture = new Fixture(page, datos);
+        String categoria = fixture.categoria();
+        var laptops = fixture.equipoConSeriales(categoria, "Laptop", 3);
+        var otras = fixture.equipoConSeriales(categoria, "Monitor", 1);
+        String proyector = fixture.equipoSinSerial(categoria, "Proyector", 3);
+        String estudiante = datos.nombre("Elena Cruz");
+        String matricula = datos.matricula();
+        String elegido = laptops.seriales().get(1);
+
+        NuevoPrestamoPage formulario = new NuevoPrestamoPage(page).abrir()
+                .datos(estudiante, matricula, Fechas.hoy(), Fechas.dentroDeDias(4));
+
+        // El equipo con serial no pide cantidad y ofrece SOLO sus seriales disponibles
+        formulario.elegirEquipoConSerial(laptops.nombre());
+        assertThat(formulario.serialesOfrecidos()).containsExactlyInAnyOrderElementsOf(laptops.seriales())
+                .doesNotContainAnyElementsOf(otras.seriales());
+        formulario.agregarUnidadDeEquipo(laptops.nombre(), elegido);
+        // El serial ya agregado no se vuelve a ofrecer
+        formulario.elegirEquipoConSerial(laptops.nombre());
+        assertThat(formulario.serialesOfrecidos()).hasSize(2).doesNotContain(elegido);
+
+        // El equipo sin serial vuelve a mostrar la cantidad
+        formulario.elegirEquipoSinSerial(proyector).agregarCantidad(proyector, 2);
+        // El campo directo de serial se mantiene
+        formulario.agregarSerial(otras.seriales().get(0));
+        Registrado registrado = formulario.guardar();
+
+        assertThat(registrado.comprobante().texto()).contains("Escuela de Ing. en Computación y Telecomunicaciones")
+                .contains("Estudiante: " + estudiante);
+        assertThat(registrado.comprobante().textoSinEspacios()).contains(elegido, otras.seriales().get(0));
+        List<Fila> lineas = new RecibirPrestamoPage(page).lineas();
+        assertThat(lineas).hasSize(4);
+        assertThat(lineas.stream().filter(l -> l.celdas().get(0).equals(laptops.nombre())))
+                .singleElement().satisfies(l -> assertThat(l.celdas().get(1)).isEqualTo(elegido));
+        EquiposPage equipos = new EquiposPage(page);
+        assertThat(equipos.contadores(laptops.nombre())).isEqualTo(new Contadores(3, 2, 1));
+        assertThat(equipos.contadores(proyector)).isEqualTo(new Contadores(3, 1, 2));
+        liberarPrestamo(registrado.id());
+    }
 }

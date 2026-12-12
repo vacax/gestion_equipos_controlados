@@ -67,8 +67,15 @@ class E5RecepcionE2ETest extends E2EBase {
                         seriales.get(2) + "/Bueno/Activa");
 
         // Movimientos: SALIDA automática por daño con la nota
-        new MovimientosPage(page).abrir()
-                .esperarMovimiento("Salida", equipo, seriales.get(1), "1", "Salida por DAÑO: " + nota);
+        MovimientosPage movimientos = new MovimientosPage(page).abrir();
+        Fila salida = movimientos.esperarMovimiento("Salida", equipo, seriales.get(1), "1", "Salida por DAÑO: " + nota);
+        // R-64: la constancia de esa salida automática muestra el préstamo y el estudiante
+        Pdf constancia = movimientos.constanciaDe(salida);
+        assertThat(constancia.estado()).isEqualTo(200);
+        assertThat(constancia.esPdf()).isTrue();
+        assertThat(constancia.texto()).contains("Constancia de Salida No.").contains("Dañado")
+                .contains("Préstamo No.: " + registrado.id()).contains(estudiante).contains(matricula)
+                .contains("Salida por DAÑO: " + nota);
 
         // Ya no está activo y el historial lo muestra Devuelto
         new PrestamosPage(page).afirmarNoActivo(matricula);

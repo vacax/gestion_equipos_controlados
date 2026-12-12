@@ -42,7 +42,8 @@ class E7ReportesE2ETest extends E2EBase {
                 assertThat(comprobante.tipo()).startsWith("application/pdf");
                 assertThat(comprobante.esPdf()).isTrue();
                 assertThat(comprobante.paginas()).isEqualTo(1);
-                assertThat(comprobante.texto()).contains("Comprobante de Préstamo")
+                assertThat(comprobante.texto()).contains("Escuela de Ing. en Computación y Telecomunicaciones")
+                        .contains("Comprobante de Préstamo")
                         .contains("Préstamo No.: " + id).contains("Estado: Prestado")
                         .contains("Estudiante: " + estudiante).contains("Matrícula: " + matricula)
                         .contains("Fecha de solicitud: " + Fechas.formatear(solicitud))
@@ -55,7 +56,8 @@ class E7ReportesE2ETest extends E2EBase {
             Pdf activos = Pdf.descargar(page, "imprimir-activos");
             assertThat(activos.estado()).isEqualTo(200);
             assertThat(activos.tipo()).startsWith("application/pdf");
-            assertThat(activos.texto()).contains("Préstamos Activos").contains("Total de préstamos:")
+            assertThat(activos.texto()).contains("Escuela de Ing. en Computación y Telecomunicaciones")
+                    .contains("Préstamos Activos").contains("Total de préstamos:")
                     .contains(fila + " 2");
             Pdf vencidos = Pdf.descargar(page, "imprimir-vencidos");
             assertThat(vencidos.estado()).isEqualTo(200);
@@ -70,7 +72,8 @@ class E7ReportesE2ETest extends E2EBase {
             assertThat(parcial.estado()).isEqualTo(200);
             assertThat(parcial.tipo()).startsWith("application/pdf");
             assertThat(parcial.esPdf()).isTrue();
-            assertThat(parcial.texto()).contains("Comprobante de Recepción").contains("Préstamo No.: " + id)
+            assertThat(parcial.texto()).contains("Escuela de Ing. en Computación y Telecomunicaciones")
+                    .contains("Comprobante de Recepción").contains("Préstamo No.: " + id)
                     .contains("Estado: Prestado").contains("Unidades: 2 · Pendientes: 1")
                     .contains("Estudiante: " + estudiante).contains("Matrícula: " + matricula);
             // Sin espacios para tolerar que el PDF parta el serial al final de la línea

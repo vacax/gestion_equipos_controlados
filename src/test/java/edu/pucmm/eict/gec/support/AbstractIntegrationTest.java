@@ -31,6 +31,16 @@ public abstract class AbstractIntegrationTest {
         return java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
     }
 
+    /** URL JDBC del contenedor compartido apuntando a otra base de datos (para pruebas de migración). */
+    protected static String jdbcUrlDe(String baseDeDatos) {
+        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + baseDeDatos
+                + "?allowPublicKeyRetrieval=true&useSSL=false";
+    }
+
+    protected static String claveRoot() {
+        return MYSQL.getPassword();
+    }
+
     @Autowired
     protected MutableClock reloj;
 

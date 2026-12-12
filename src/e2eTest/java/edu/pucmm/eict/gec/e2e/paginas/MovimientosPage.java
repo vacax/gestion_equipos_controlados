@@ -5,6 +5,7 @@ import java.util.List;
 import com.microsoft.playwright.Page;
 
 import edu.pucmm.eict.gec.e2e.E2EBase;
+import edu.pucmm.eict.gec.e2e.Pdf;
 import edu.pucmm.eict.gec.e2e.Vaadin;
 import edu.pucmm.eict.gec.e2e.Vaadin.Fila;
 
@@ -28,48 +29,61 @@ public final class MovimientosPage {
         return this;
     }
 
-    public void entradaSinSerial(String equipo, int cantidad, String comentario) {
+    /** Registra la entrada y devuelve la constancia que la aplicación abre sola en una pestaña nueva (R-17). */
+    public Pdf entradaSinSerial(String equipo, int cantidad, String comentario) {
         vaadin.clic("entrada-abrir");
         vaadin.elegirCombo("entrada-equipo", equipo);
         assertThat(page.locator("#entrada-seriales")).isHidden();
         vaadin.rellenar("entrada-cantidad", String.valueOf(cantidad));
         vaadin.rellenar("entrada-comentario", comentario);
-        vaadin.clic("entrada-guardar");
-        vaadin.esperarNotificacion("Entrada registrada");
-        assertThat(page.locator("#entrada-guardar")).hasCount(0);
+        return guardarConConstancia("entrada-guardar", "Entrada registrada");
     }
 
-    public void entradaConSeriales(String equipo, List<String> seriales, String comentario) {
-        completarEntradaConSeriales(equipo, seriales, comentario);
-        vaadin.esperarNotificacion("Entrada registrada");
-        assertThat(page.locator("#entrada-guardar")).hasCount(0);
+    /** Registra la entrada con seriales y devuelve la constancia abierta automáticamente. */
+    public Pdf entradaConSeriales(String equipo, List<String> seriales, String comentario) {
+        completarEntradaConSeriales(equipo, seriales, comentario, false);
+        return guardarConConstancia("entrada-guardar", "Entrada registrada");
+    }
+
+    /** Pulsa guardar esperando la pestaña con la constancia y la notificación de éxito. */
+    private Pdf guardarConConstancia(String idBoton, String notificacion) {
+        vaadin.esperarInactivo();
+        Pdf constancia = Pdf.alAbrirPestana(page, () -> page.locator("#" + idBoton).click());
+        vaadin.esperarNotificacion(notificacion);
+        assertThat(page.locator("#" + idBoton)).hasCount(0);
+        return constancia;
+    }
+
+    /** Descarga la constancia de una fila del historial con su acción "Constancia" (R-17). */
+    public Pdf constanciaDe(Fila fila) {
+        return Pdf.descargar(page, fila.idCon("movimiento-constancia-"));
     }
 
     /** Entrada con seriales que debe fallar: devuelve el mensaje de error y cierra el diálogo. */
     public String entradaConSerialesRechazada(String equipo, List<String> seriales) {
-        completarEntradaConSeriales(equipo, seriales, "debe fallar");
+        completarEntradaConSeriales(equipo, seriales, "debe fallar", true);
         String mensaje = vaadin.esperarNotificacion("Ya existen en el sistema los seriales");
         vaadin.clic("entrada-cancelar");
         return mensaje;
     }
 
-    private void completarEntradaConSeriales(String equipo, List<String> seriales, String comentario) {
+    private void completarEntradaConSeriales(String equipo, List<String> seriales, String comentario, boolean guardar) {
         vaadin.clic("entrada-abrir");
         vaadin.elegirCombo("entrada-equipo", equipo);
         assertThat(page.locator("#entrada-cantidad")).isHidden();
         vaadin.rellenar("entrada-seriales", String.join("\n", seriales));
         vaadin.rellenar("entrada-comentario", comentario);
-        vaadin.clic("entrada-guardar");
+        if (guardar) {
+            vaadin.clic("entrada-guardar");
+        }
     }
 
-    /** Da de baja la unidad con ese serial indicando el motivo. */
-    public void salida(String serial, String motivo) {
+    /** Da de baja la unidad con ese serial indicando el motivo; devuelve la constancia abierta automáticamente. */
+    public Pdf salida(String serial, String motivo) {
         vaadin.clic("salida-abrir");
         vaadin.elegirCombo("salida-unidad", serial);
         vaadin.rellenar("salida-comentario", motivo);
-        vaadin.clic("salida-guardar");
-        vaadin.esperarNotificacion("Salida registrada");
-        assertThat(page.locator("#salida-guardar")).hasCount(0);
+        return guardarConConstancia("salida-guardar", "Salida registrada");
     }
 
     /**

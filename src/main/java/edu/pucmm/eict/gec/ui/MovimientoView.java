@@ -22,6 +22,7 @@ import com.vaadin.flow.router.Route;
 
 import edu.pucmm.eict.gec.domain.TipoMovimiento;
 import edu.pucmm.eict.gec.repository.EquipoResumen;
+import edu.pucmm.eict.gec.report.ReporteService;
 import edu.pucmm.eict.gec.service.EntradaCmd;
 import edu.pucmm.eict.gec.service.EquipoService;
 import edu.pucmm.eict.gec.service.MovimientoService;
@@ -40,11 +41,13 @@ public class MovimientoView extends VerticalLayout {
 
     private final transient MovimientoService movimientos;
     private final transient EquipoService equipos;
+    private final transient ReporteService reportes;
     private final Grid<MovimientoDto> grid = new Grid<>();
 
-    public MovimientoView(MovimientoService movimientos, EquipoService equipos) {
+    public MovimientoView(MovimientoService movimientos, EquipoService equipos, ReporteService reportes) {
         this.movimientos = movimientos;
         this.equipos = equipos;
+        this.reportes = reportes;
         setSizeFull();
 
         Button entrada = new Button("Registrar entrada", VaadinIcon.DOWNLOAD.create(), e -> abrirEntrada());
@@ -74,12 +77,25 @@ public class MovimientoView extends VerticalLayout {
         grid.addColumn(MovimientoDto::cantidad).setHeader("Cantidad").setAutoWidth(true);
         grid.addColumn(MovimientoDto::comentario).setHeader("Comentario").setFlexGrow(3);
         grid.addColumn(MovimientoDto::usuario).setHeader("Usuario").setAutoWidth(true);
+        // R-17: cada movimiento se puede reimprimir (constancia de entrada R-63 o de salida R-64).
+        grid.addComponentColumn(m -> Descargas.enlaceBoton("movimiento-constancia-" + m.id(), null,
+                VaadinIcon.FILE_TEXT, nombreConstancia(m.tipo(), m.id()), () -> reportes.constanciaMovimiento(m.id())))
+                .setHeader("Constancia").setAutoWidth(true).setFlexGrow(0);
         grid.setEmptyStateText("Aún no hay movimientos");
         grid.setHeight("65vh");
         grid.setMinHeight("20rem");
         cargar();
 
         add(barra, grid);
+    }
+
+    private static String nombreConstancia(TipoMovimiento tipo, Long id) {
+        return "constancia-" + (tipo == TipoMovimiento.ENTRADA ? "entrada" : "salida") + "-" + id + ".pdf";
+    }
+
+    /** Abre la constancia recién generada en una pestaña nueva (R-17). */
+    private void abrirConstancia(MovimientoDto m) {
+        Descargas.abrirEnPestana(this, nombreConstancia(m.tipo(), m.id()), () -> reportes.constanciaMovimiento(m.id()));
     }
 
     /** Historial paginado en el servidor (más recientes primero). */
@@ -139,15 +155,18 @@ public class MovimientoView extends VerticalLayout {
                 equipo.setErrorMessage("Debe seleccionar un equipo");
                 return;
             }
+            MovimientoDto[] registrado = new MovimientoDto[1];
             boolean ok = Notificaciones.ejecutar(() -> {
                 EntradaCmd cmd = EntradaPresenter.armar(elegido.id(), elegido.requiereSerial(), cantidad.getValue(),
                         seriales.getValue(), comentario.getValue());
                 MovimientoDto m = movimientos.registrarEntrada(cmd);
+                registrado[0] = m;
                 Notificaciones.exito("Entrada registrada: " + Etiquetas.unidades(m.cantidad()) + " de " + m.equipo());
             });
             if (ok) {
                 dialogo.close();
                 cargar();
+                abrirConstancia(registrado[0]);
             }
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -197,13 +216,15 @@ public class MovimientoView extends VerticalLayout {
                 return;
             }
             SalidaFormulario f = binder.getBean();
+            MovimientoDto[] registrado = new MovimientoDto[1];
             boolean ok = Notificaciones.ejecutar(() -> {
-                movimientos.registrarSalida(new SalidaCmd(f.getUnidad().id(), f.getComentario()));
+                registrado[0] = movimientos.registrarSalida(new SalidaCmd(f.getUnidad().id(), f.getComentario()));
                 Notificaciones.exito("Salida registrada: unidad " + f.getUnidad().serial());
             });
             if (ok) {
                 dialogo.close();
                 cargar();
+                abrirConstancia(registrado[0]);
             }
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);

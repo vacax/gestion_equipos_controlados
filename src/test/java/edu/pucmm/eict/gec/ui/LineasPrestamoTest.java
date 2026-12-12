@@ -10,7 +10,9 @@ import edu.pucmm.eict.gec.service.CrearPrestamoCmd;
 import edu.pucmm.eict.gec.service.CrearPrestamoCmd.PorCantidad;
 import edu.pucmm.eict.gec.service.CrearPrestamoCmd.PorSerial;
 import edu.pucmm.eict.gec.service.ReglaNegocioException;
+import edu.pucmm.eict.gec.repository.EquipoResumen;
 import edu.pucmm.eict.gec.service.dto.BusquedaSerialDto;
+import edu.pucmm.eict.gec.service.dto.UnidadDto;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,5 +150,71 @@ class LineasPrestamoTest {
 
         assertThat(cmd.lineas()).isEmpty();
         assertThatThrownBy(() -> cmd.validar(LIMITE)).isInstanceOf(ReglaNegocioException.class);
+    }
+
+    private static EquipoResumen equipo(long id, String nombre, boolean requiereSerial, long disponible) {
+        return new EquipoResumen(id, nombre, 1L, "General", requiereSerial, true, disponible, disponible, 0);
+    }
+
+    private static UnidadDto unidad(long id, String serial, long equipoId, boolean disponible) {
+        return new UnidadDto(id, equipoId, "Laptop", serial, disponible ? EstadoEquipo.BUENO : EstadoEquipo.DANADO,
+                false, true, false);
+    }
+
+    @Test
+    void etiquetaIndicaLosEquiposQueRequierenSerial() {
+        assertThat(LineasPrestamo.etiquetaEquipo(equipo(1, "Laptop", true, 3), 2))
+                .isEqualTo("Laptop (2 disp.) - requiere serial");
+        assertThat(LineasPrestamo.etiquetaEquipo(equipo(2, "Cable", false, 9), 9)).isEqualTo("Cable (9 disp.)");
+        assertThat(LineasPrestamo.pideSerial(equipo(1, "Laptop", true, 3))).isTrue();
+        assertThat(LineasPrestamo.pideSerial(equipo(2, "Cable", false, 3))).isFalse();
+        assertThat(LineasPrestamo.pideSerial(null)).isFalse();
+    }
+
+    @Test
+    void agregaLaUnidadElegidaDelSelectorDeSeriales() {
+        var linea = lineas.agregarUnidad(unidad(11, "SN-9", 5L, true));
+
+        assertThat(linea.tipo()).isEqualTo(LineasPrestamo.Tipo.SERIAL);
+        assertThat(linea.serial()).isEqualTo("SN-9");
+        assertThat(linea.equipoId()).isEqualTo(5L);
+        assertThat(linea.unidades()).isEqualTo(1);
+        assertThat(lineas.yaAgregado("sn-9")).isTrue();
+        assertThat(lineas.yaAgregado("SN-10")).isFalse();
+        assertThat(lineas.yaAgregado(null)).isFalse();
+        assertThat(lineas.tomadas(5L)).isEqualTo(1);
+    }
+
+    @Test
+    void unidadNoSeAgregaDosVecesNiSiNoEstaDisponibleNiSinElegir() {
+        lineas.agregarUnidad(unidad(11, "SN-9", 5L, true));
+
+        assertThatThrownBy(() -> lineas.agregarUnidad(unidad(11, "sn-9", 5L, true)))
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("ya está en la lista");
+        assertThatThrownBy(() -> lineas.agregarUnidad(unidad(12, "SN-8", 5L, false)))
+                .hasMessageContaining("no está disponible");
+        assertThatThrownBy(() -> lineas.agregarUnidad(null)).hasMessageContaining("seleccionar un serial");
+        assertThat(lineas.lineas()).hasSize(1);
+    }
+
+    @Test
+    void equipoConSerialNoAdmiteCantidad() {   // R-24a
+        assertThatThrownBy(() -> lineas.agregarCantidad(equipo(5, "Laptop", true, 3), 1))
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("requiere indicar el serial");
+        assertThatThrownBy(() -> lineas.agregarCantidad((EquipoResumen) null, 1))
+                .hasMessageContaining("seleccionar un equipo");
+        assertThat(lineas.vacio()).isTrue();
+
+        var linea = lineas.agregarCantidad(equipo(9, "Cable", false, 3), 2);
+        assertThat(linea.unidades()).isEqualTo(2);
+    }
+
+    @Test
+    void lasLineasPorUnidadSeArmanComoLineasPorSerial() {
+        lineas.agregarUnidad(unidad(11, "SN-9", 5L, true));
+
+        CrearPrestamoCmd cmd = lineas.armar("Ana", "20-0001", SOLICITUD, LIMITE, null);
+
+        assertThat(cmd.lineas()).containsExactly(new PorSerial("SN-9"));
     }
 }

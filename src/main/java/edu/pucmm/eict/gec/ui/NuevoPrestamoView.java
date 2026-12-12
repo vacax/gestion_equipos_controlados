@@ -32,6 +32,7 @@ import edu.pucmm.eict.gec.service.CrearPrestamoCmd;
 import edu.pucmm.eict.gec.service.EquipoService;
 import edu.pucmm.eict.gec.service.PrestamoService;
 import edu.pucmm.eict.gec.service.dto.PrestamoDetalleDto;
+import edu.pucmm.eict.gec.service.dto.UnidadDto;
 
 import jakarta.annotation.security.RolesAllowed;
 
@@ -53,6 +54,9 @@ public class NuevoPrestamoView extends VerticalLayout {
     private final ComboBox<EquipoResumen> equipo = new ComboBox<>("Equipo");
     private final TextField serial = new TextField("Serial");
     private final IntegerField cantidad = new IntegerField("Cantidad");
+    private final ComboBox<UnidadDto> unidad = new ComboBox<>("Serial disponible");
+    private final Button agregarCantidad = new Button("Agregar cantidad", VaadinIcon.PLUS.create());
+    private final Button agregarUnidad = new Button("Agregar unidad", VaadinIcon.PLUS.create());
 
     public NuevoPrestamoView(PrestamoService prestamos, ConsultaPrestamoService consultas, EquipoService equipos,
             ReporteService reportes, Clock reloj) {
@@ -123,31 +127,55 @@ public class NuevoPrestamoView extends VerticalLayout {
 
         equipo.setId("linea-equipo");
         equipo.setPlaceholder("Equipo con unidades disponibles");
-        equipo.setItemLabelGenerator(e -> e.nombre() + " (" + libres(e) + " disp.)");
+        equipo.setItemLabelGenerator(e -> LineasPrestamo.etiquetaEquipo(e, libres(e)));
         recargarEquipos();
+        equipo.addValueChangeListener(e -> alternarModo(e.getValue()));
 
         cantidad.setId("linea-cantidad");
         cantidad.setMin(1);
         cantidad.setStepButtonsVisible(true);
         cantidad.setValue(1);
         cantidad.setWidth("9rem");
-        Button agregarCantidad = new Button("Agregar cantidad", VaadinIcon.PLUS.create(), e -> agregarPorCantidad());
+        agregarCantidad.addClickListener(e -> agregarPorCantidad());
         agregarCantidad.setId("linea-cantidad-agregar");
+
+        // Equipos con serial (R-24a): se elige la unidad exacta entre los seriales disponibles de ese equipo.
+        unidad.setId("linea-unidad");
+        unidad.setPlaceholder("Escriba parte del serial");
+        unidad.setItemLabelGenerator(UnidadDto::serial);
+        unidad.setWidth("16rem");
+        unidad.setItems(query -> {
+            EquipoResumen elegido = equipo.getValue();
+            if (elegido == null) {
+                return java.util.stream.Stream.<UnidadDto>empty();
+            }
+            int yaAgregados = (int) lineas.tomadas(elegido.id());
+            return consultas.serialesDisponibles(elegido.id(), query.getFilter().orElse(""),
+                            query.getOffset() + query.getLimit() + yaAgregados).stream()
+                    .filter(u -> !lineas.yaAgregado(u.serial()))
+                    .skip(query.getOffset()).limit(query.getLimit());
+        });
+        agregarUnidad.addClickListener(e -> agregarPorUnidad());
+        agregarUnidad.setId("linea-unidad-agregar");
 
         HorizontalLayout porSerial = new HorizontalLayout(serial, agregarSerial);
         porSerial.setAlignItems(FlexComponent.Alignment.BASELINE);
         porSerial.setWrap(true);
         serial.setWidth("22rem");
-        HorizontalLayout porCantidad = new HorizontalLayout(equipo, cantidad, agregarCantidad);
+        HorizontalLayout porCantidad = new HorizontalLayout(equipo, cantidad, agregarCantidad, unidad, agregarUnidad);
         porCantidad.setAlignItems(FlexComponent.Alignment.BASELINE);
         porCantidad.setWrap(true);
         equipo.setWidth("22rem");
+        alternarModo(null);
 
         grid.setId("lineas-grid");
         grid.addThemeVariants(GridVariant.LUMO_ROW_STRIPES, GridVariant.LUMO_COMPACT);
         grid.addColumn(l -> l.tipo().etiqueta()).setHeader("Tipo").setAutoWidth(true);
         grid.addColumn(LineasPrestamo.Linea::equipo).setHeader("Equipo").setFlexGrow(2);
-        grid.addColumn(LineasPrestamo.Linea::detalle).setHeader("Serial o cantidad").setAutoWidth(true);
+        grid.addColumn(l -> l.tipo() == LineasPrestamo.Tipo.SERIAL ? l.serial() : "-").setHeader("Serial")
+                .setAutoWidth(true);
+        grid.addColumn(l -> l.tipo() == LineasPrestamo.Tipo.SERIAL ? "1" : String.valueOf(l.cantidad()))
+                .setHeader("Cantidad").setAutoWidth(true);
         grid.addComponentColumn(l -> {
             int indice = lineas.lineas().indexOf(l);
             Button quitar = new Button(VaadinIcon.TRASH.create(), e -> {
@@ -193,6 +221,31 @@ public class NuevoPrestamoView extends VerticalLayout {
     private void refrescarGrid() {
         grid.setItems(lineas.lineas());
         equipo.getDataProvider().refreshAll();
+        unidad.getDataProvider().refreshAll();
+    }
+
+    /** Equipo con serial: se muestra el selector de seriales y se oculta la cantidad (R-24a); sin serial, al revés. */
+    private void alternarModo(EquipoResumen elegido) {
+        boolean porSerial = LineasPrestamo.pideSerial(elegido);
+        cantidad.setVisible(!porSerial);
+        agregarCantidad.setVisible(!porSerial);
+        unidad.setVisible(porSerial);
+        agregarUnidad.setVisible(porSerial);
+        unidad.clear();
+        unidad.getDataProvider().refreshAll();
+    }
+
+    private void agregarPorUnidad() {
+        UnidadDto elegida = unidad.getValue();
+        if (elegida == null) {
+            Notificaciones.error("Debe seleccionar un serial");
+            return;
+        }
+        boolean ok = Notificaciones.ejecutar(() -> lineas.agregarUnidad(elegida));
+        if (ok) {
+            unidad.clear();
+            refrescarGrid();
+        }
     }
 
     private void agregarPorSerial() {
@@ -215,8 +268,7 @@ public class NuevoPrestamoView extends VerticalLayout {
             Notificaciones.error("Debe seleccionar un equipo");
             return;
         }
-        boolean ok = Notificaciones.ejecutar(() ->
-                lineas.agregarCantidad(elegido.id(), elegido.nombre(), cantidad.getValue(), elegido.disponible()));
+        boolean ok = Notificaciones.ejecutar(() -> lineas.agregarCantidad(elegido, cantidad.getValue()));
         if (ok) {
             equipo.clear();
             cantidad.setValue(1);

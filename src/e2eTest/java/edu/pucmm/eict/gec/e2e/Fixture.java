@@ -48,7 +48,7 @@ public final class Fixture {
     public ConSeriales equipoConSeriales(String categoria, String base, int cantidad) {
         String nombre = datos.nombre(base);
         equipos.abrir().crear(nombre, categoria, true);
-        List<String> seriales = IntStream.rangeClosed(1, cantidad).mapToObj(i -> datos.serial("SN", i)).toList();
+        List<String> seriales = IntStream.rangeClosed(1, cantidad).mapToObj(i -> datos.serial("SN-" + base.toUpperCase().replace(" ", ""), i)).toList();
         movimientos.abrir().entradaConSeriales(nombre, seriales, "Lote inicial " + datos.sufijo());
         return new ConSeriales(nombre, seriales);
     }

@@ -16,6 +16,7 @@ import edu.pucmm.eict.gec.service.dto.DashboardDto;
 import edu.pucmm.eict.gec.service.dto.PendienteEquipoDto;
 import edu.pucmm.eict.gec.service.dto.PrestamoDetalleDto;
 import edu.pucmm.eict.gec.service.dto.PrestamoResumenDto;
+import edu.pucmm.eict.gec.service.dto.UnidadDto;
 
 import jakarta.annotation.security.RolesAllowed;
 
@@ -131,6 +132,20 @@ public class ConsultaPrestamoService {
                 unidad.estaDisponible() && unidad.getEquipo().isHabilitado(),
                 p == null ? null : p.getId(), p == null ? null : p.getNombreEstudiante(),
                 p == null ? null : p.getMatriculaEstudiante(), p == null ? null : p.getFechaLimite());
+    }
+
+    /**
+     * Seriales disponibles de un equipo (selector del préstamo, R-24a): búsqueda parcial sin distinguir
+     * mayúsculas, ordenados por serial y limitados a {@code limite}. Un equipo deshabilitado no ofrece ninguno.
+     */
+    @RolesAllowed({"ADMIN", "GESTIONAR_PRESTAMO"})
+    public List<UnidadDto> serialesDisponibles(Long equipoId, String texto, int limite) {
+        if (equipoId == null || limite < 1 || !equipos.findById(equipoId).map(e -> e.isHabilitado()).orElse(false)) {
+            return List.of();
+        }
+        String filtro = Textos.normalizar(texto);
+        return seriales.buscarDisponiblesPorEquipo(equipoId, filtro == null ? "" : filtro, PageRequest.of(0, limite))
+                .stream().map(UnidadDto::de).toList();
     }
 
     @PreAuthorize("isAuthenticated()")

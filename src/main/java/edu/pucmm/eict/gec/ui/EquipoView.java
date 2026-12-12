@@ -215,6 +215,17 @@ public class EquipoView extends VerticalLayout {
             g.addColumn(u -> u.prestado() ? "Prestada" : "En inventario").setHeader("Situación");
             g.addColumn(u -> u.habilitado() ? "Activa" : "De baja").setHeader("Baja");
             g.addColumn(u -> Etiquetas.siNo(u.generado())).setHeader("Generado").setAutoWidth(true);
+            g.addComponentColumn(u -> {
+                Button traza = new Button(VaadinIcon.SEARCH_PLUS.create(), x -> {
+                    dialogo.close();
+                    TrazabilidadView.abrir(u.serial());
+                });
+                traza.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
+                traza.setAriaLabel("Trazabilidad de " + u.serial());
+                traza.setTooltipText("Trazabilidad");
+                traza.setId("unidad-traza-" + u.id());
+                return traza;
+            }).setHeader("Trazabilidad").setAutoWidth(true).setFlexGrow(0);
             g.setItems(unidades);
             g.setEmptyStateText("El equipo no tiene unidades");
             g.setAllRowsVisible(unidades.size() <= 10);

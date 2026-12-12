@@ -137,9 +137,10 @@ class ConcurrenciaPrestamoIT extends AbstractServicioTest {
     @RepeatedTest(5)
     @DisplayName("R-26: dos hilos piden por cantidad la última unidad -> exactamente uno gana")
     void dosHilosPorCantidad() throws Exception {
-        datos.unidad(equipo, "P-1", EstadoEquipo.BUENO, false, true);
+        Equipo sinSerial = datos.equipo("Cable", datos.categoria("Cables"), false);   // R-24a: por cantidad solo sin serial
+        datos.unidad(sinSerial, "P-1", true, EstadoEquipo.BUENO, false, true);
 
-        verificarUnaSolaGanadora(intentarEnParalelo(2, LineaPrestamo.porCantidad(equipo.getId(), 1)), "P-1");
+        verificarUnaSolaGanadora(intentarEnParalelo(2, LineaPrestamo.porCantidad(sinSerial.getId(), 1)), "P-1");
     }
 
     @Test
@@ -208,10 +209,11 @@ class ConcurrenciaPrestamoIT extends AbstractServicioTest {
     @RepeatedTest(3)
     @DisplayName("R-30/R-34: recibir a la vez dos unidades distintas del mismo préstamo nunca lo deja PRESTADO con todo devuelto")
     void recibirSimultaneoCierraElPrestamo() throws Exception {
-        datos.unidad(equipo, "P-1", EstadoEquipo.BUENO, false, true);
-        datos.unidad(equipo, "P-2", EstadoEquipo.BUENO, false, true);
+        Equipo sinSerial = datos.equipo("Cable", datos.categoria("Cables"), false);   // R-24a: por cantidad solo sin serial
+        datos.unidad(sinSerial, "P-1", true, EstadoEquipo.BUENO, false, true);
+        datos.unidad(sinSerial, "P-2", true, EstadoEquipo.BUENO, false, true);
         PrestamoDetalleDto p = comoUsuario("ana", () -> servicio.crearPrestamo(
-                cmd("Ana", LineaPrestamo.porCantidad(equipo.getId(), 2))));
+                cmd("Ana", LineaPrestamo.porCantidad(sinSerial.getId(), 2))));
         List<Long> ids = p.lineas().stream().map(l -> l.detalleId()).toList();
 
         CountDownLatch salida = new CountDownLatch(1);

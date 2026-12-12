@@ -8,6 +8,7 @@ import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
+import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
@@ -95,7 +96,12 @@ public class RecibirPrestamoView extends VerticalLayout implements BeforeEnterOb
         grid.setId("detalle-grid");
         grid.addThemeVariants(GridVariant.LUMO_ROW_STRIPES);
         grid.addColumn(PrestamoLineaDto::equipo).setHeader("Equipo").setFlexGrow(1).setAutoWidth(true);
-        grid.addColumn(PrestamoLineaDto::serial).setHeader("Serial").setAutoWidth(true);
+        grid.addComponentColumn(l -> {
+            Anchor enlace = new Anchor(TrazabilidadView.ruta(l.serial()), l.serial());
+            enlace.setId("detalle-serial-" + l.detalleId());
+            enlace.setTitle("Ver la trazabilidad de la unidad");
+            return enlace;
+        }).setHeader("Serial").setAutoWidth(true).setComparator(PrestamoLineaDto::serial);
         grid.addComponentColumn(l -> {
             Span s = new Span(l.devuelto() ? Etiquetas.resultado(l.resultado()) : "Pendiente");
             String tema = !l.devuelto() ? "badge contrast" : switch (l.resultado()) {

@@ -108,6 +108,8 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
         agregar(nav, "Historial", "prestamos/historial", VaadinIcon.TIME_BACKWARD, Rol.GESTIONAR_PRESTAMO);
         agregar(nav, "Movimientos", "movimientos", VaadinIcon.EXCHANGE, Rol.GESTIONAR_MOVIMIENTO);
         agregar(nav, "Equipos", "equipos", VaadinIcon.LAPTOP, Rol.GESTIONAR_EQUIPO);
+        agregar(nav, "Trazabilidad", "trazabilidad", VaadinIcon.SEARCH_PLUS, Rol.GESTIONAR_EQUIPO,
+                Rol.GESTIONAR_PRESTAMO, Rol.GESTIONAR_MOVIMIENTO);
         agregar(nav, "Categorías", "categorias", VaadinIcon.TAGS, Rol.GESTIONAR_CATEGORIA_EQUIPO);
         agregar(nav, "Usuarios", "usuarios", VaadinIcon.USERS, Rol.GESTIONAR_USUARIO);
         return nav;

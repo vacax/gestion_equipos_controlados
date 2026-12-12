@@ -9,10 +9,14 @@ import java.util.Set;
 import edu.pucmm.eict.gec.domain.Equipo;
 import edu.pucmm.eict.gec.domain.EquipoSerial;
 import edu.pucmm.eict.gec.domain.Movimiento;
+import edu.pucmm.eict.gec.domain.Prestamo;
+import edu.pucmm.eict.gec.domain.PrestamoDetalle;
 import edu.pucmm.eict.gec.domain.TipoMovimiento;
 import edu.pucmm.eict.gec.repository.EquipoRepository;
 import edu.pucmm.eict.gec.repository.EquipoSerialRepository;
 import edu.pucmm.eict.gec.repository.MovimientoRepository;
+import edu.pucmm.eict.gec.repository.PrestamoDetalleRepository;
+import edu.pucmm.eict.gec.service.dto.MovimientoDetalleDto;
 import edu.pucmm.eict.gec.service.dto.MovimientoDto;
 import edu.pucmm.eict.gec.service.dto.UnidadDto;
 
@@ -35,13 +39,15 @@ public class MovimientoService {
     private final EquipoRepository equipos;
     private final EquipoSerialRepository seriales;
     private final MovimientoRepository movimientos;
+    private final PrestamoDetalleRepository detalles;
     private final Clock clock;
 
     public MovimientoService(EquipoRepository equipos, EquipoSerialRepository seriales,
-                             MovimientoRepository movimientos, Clock clock) {
+                             MovimientoRepository movimientos, PrestamoDetalleRepository detalles, Clock clock) {
         this.equipos = equipos;
         this.seriales = seriales;
         this.movimientos = movimientos;
+        this.detalles = detalles;
         this.clock = clock;
     }
 
@@ -75,9 +81,11 @@ public class MovimientoService {
         }
         Movimiento movimiento = new Movimiento(TipoMovimiento.ENTRADA, equipo, null, cmd.cantidad(),
                 cmd.comentario(), LocalDateTime.now(clock));
+        // R-16: primero el movimiento (para tener su id) y luego las unidades, cada una vinculada a él.
         TraduccionErrores.volcar(() -> {
-            seriales.saveAll(unidades);
             movimientos.saveAndFlush(movimiento);
+            unidades.forEach(u -> u.setMovimientoEntrada(movimiento));
+            seriales.saveAllAndFlush(unidades);
         }, "No se pudo registrar la entrada por un conflicto simultáneo, intente de nuevo",
                 "Algún serial ya existe o fue generado al mismo tiempo por otra entrada. Intente de nuevo");
         return MovimientoDto.de(movimiento);
@@ -112,6 +120,37 @@ public class MovimientoService {
     public Page<MovimientoDto> listar(Pageable pageable) {
         Pageable pagina = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         return movimientos.findAllByOrderByFechaDescIdDesc(pagina).map(MovimientoDto::de);
+    }
+
+    /**
+     * Movimiento con el detalle de su constancia (R-63, R-64). ENTRADA: sus seriales (R-16). SALIDA: la unidad,
+     * su estado y, si vino de una devolución dañada o perdida (R-32), el préstamo asociado.
+     */
+    @Transactional(readOnly = true)
+    public MovimientoDetalleDto obtenerDetalle(Long movimientoId) {
+        Movimiento m = movimientoId == null ? null : movimientos.findConDetalleById(movimientoId).orElse(null);
+        if (m == null) {
+            throw new ReglaNegocioException("El movimiento no existe");
+        }
+        String categoria = m.getEquipo().getCategoria().getNombre();
+        if (m.getTipo() == TipoMovimiento.ENTRADA) {
+            List<MovimientoDetalleDto.SerialEntrada> lista = seriales.findByMovimientoEntradaIdOrderByIdAsc(m.getId())
+                    .stream().map(u -> new MovimientoDetalleDto.SerialEntrada(u.getId(), u.getSerial(), u.isGenerado()))
+                    .toList();
+            return new MovimientoDetalleDto(m.getId(), m.getFecha(), m.getTipo(), m.getEquipo().getId(),
+                    m.getEquipo().getNombre(), categoria, m.getCantidad(), m.getComentario(), m.getCreadoPor(),
+                    lista, lista.isEmpty(), null, null, null, null, null);
+        }
+        EquipoSerial unidad = m.getEquipoSerial();
+        Prestamo prestamo = unidad == null ? null : detalles.anomaliasPorUnidad(unidad.getId()).stream()
+                .findFirst().map(PrestamoDetalle::getPrestamo).orElse(null);
+        return new MovimientoDetalleDto(m.getId(), m.getFecha(), m.getTipo(), m.getEquipo().getId(),
+                m.getEquipo().getNombre(), categoria, m.getCantidad(), m.getComentario(), m.getCreadoPor(),
+                List.of(), false, unidad == null ? null : unidad.getSerial(),
+                unidad == null ? null : unidad.getEstado(),
+                prestamo == null ? null : prestamo.getId(),
+                prestamo == null ? null : prestamo.getNombreEstudiante(),
+                prestamo == null ? null : prestamo.getMatriculaEstudiante());
     }
 
     /** Unidades no prestadas y habilitadas de un equipo: candidatas a baja. */

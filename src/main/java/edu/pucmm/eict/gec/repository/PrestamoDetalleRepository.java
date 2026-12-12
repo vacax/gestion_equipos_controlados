@@ -43,4 +43,24 @@ public interface PrestamoDetalleRepository extends JpaRepository<PrestamoDetalle
             group by d.prestamo.id
             """)
     List<ConteoDetalles> conteosPorPrestamo(@Param("ids") Collection<Long> ids);
+
+    /** Historial de préstamos de una unidad, con el préstamo cargado (R-46): una sola consulta. */
+    @Query("""
+            select d from PrestamoDetalle d
+                join fetch d.prestamo
+            where d.equipoSerial.id = :unidadId
+            order by d.id asc
+            """)
+    List<PrestamoDetalle> historialPorUnidad(@Param("unidadId") Long unidadId);
+
+    /** Detalle en el que la unidad volvió dañada o perdida: origen de su salida automática (R-32, R-64). */
+    @Query("""
+            select d from PrestamoDetalle d
+                join fetch d.prestamo
+            where d.equipoSerial.id = :unidadId
+              and d.resultado in (edu.pucmm.eict.gec.domain.ResultadoDevolucion.DANADO,
+                                  edu.pucmm.eict.gec.domain.ResultadoDevolucion.PERDIDO)
+            order by d.id asc
+            """)
+    List<PrestamoDetalle> anomaliasPorUnidad(@Param("unidadId") Long unidadId);
 }

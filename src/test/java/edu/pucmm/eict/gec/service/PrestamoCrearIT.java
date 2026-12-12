@@ -82,6 +82,46 @@ class PrestamoCrearIT extends AbstractServicioTest {
     }
 
     @Test
+    @DisplayName("R-24a: un equipo con serial pedido por cantidad se rechaza y no se guarda nada")
+    void equipoConSerialPorCantidadSeRechaza() {
+        unidad(laptop, "L-1");
+        unidad(laptop, "L-2");
+
+        assertThatThrownBy(() -> servicio.crearPrestamo(cmd(LineaPrestamo.porCantidad(laptop.getId(), 1))))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("Laptop").hasMessageContaining("requiere indicar el serial de cada unidad");
+        assertThat(prestamos.count()).isZero();
+        assertThat(equipos.obtener(laptop.getId()).prestado()).isZero();
+    }
+
+    @Test
+    @DisplayName("R-24a: en un préstamo mixto, la línea por cantidad de un equipo con serial rechaza todo el préstamo")
+    void mixtoConCantidadDeEquipoConSerialSeRechaza() {
+        unidad(laptop, "L-1");
+        unidad(laptop, "L-2");
+        datos.unidad(cable, "C-1", true, EstadoEquipo.BUENO, false, true);
+
+        assertThatThrownBy(() -> servicio.crearPrestamo(cmd(LineaPrestamo.porCantidad(cable.getId(), 1),
+                LineaPrestamo.porCantidad(laptop.getId(), 1)))).isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("requiere indicar el serial");
+        assertThat(prestamos.count()).isZero();
+        assertThat(equipos.obtener(cable.getId()).prestado()).isZero();
+    }
+
+    @Test
+    @DisplayName("R-24a: el equipo con serial sí se presta por serial, junto a un equipo sin serial por cantidad")
+    void equipoConSerialPorSerialSigueFuncionando() {
+        unidad(laptop, "L-1");
+        datos.unidad(cable, "C-1", true, EstadoEquipo.BUENO, false, true);
+
+        PrestamoDetalleDto p = servicio.crearPrestamo(cmd(LineaPrestamo.porSerial("L-1"),
+                LineaPrestamo.porCantidad(cable.getId(), 1)));
+
+        assertThat(p.lineas()).extracting(PrestamoLineaDto::serial).containsExactlyInAnyOrder("L-1", "C-1");
+        assertThat(equipos.obtener(laptop.getId()).prestado()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("R-24: por cantidad elige las de menor id y nunca las deshabilitadas, dañadas, perdidas ni prestadas")
     void porCantidadEligeLasCorrectas() {
         datos.unidad(cable, "C-baja", true, EstadoEquipo.BUENO, false, false);

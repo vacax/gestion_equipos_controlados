@@ -82,4 +82,39 @@ public interface EquipoSerialRepository extends JpaRepository<EquipoSerial, Long
               and s.prestado = false
             """)
     long contarDisponiblesDeEquiposHabilitados();
+
+    /** Unidades registradas por una entrada (R-16), en el orden en que se crearon. */
+    List<EquipoSerial> findByMovimientoEntradaIdOrderByIdAsc(Long movimientoId);
+
+    /** Unidad con equipo, categoría y entrada ya cargados (R-46): una sola consulta. */
+    @Query("""
+            select s from EquipoSerial s
+                join fetch s.equipo e
+                join fetch e.categoria
+                left join fetch s.movimientoEntrada
+            where s.serial = :serial
+            """)
+    Optional<EquipoSerial> trazabilidadPorSerial(@Param("serial") String serial);
+
+    @Query("""
+            select s from EquipoSerial s
+                join fetch s.equipo e
+                join fetch e.categoria
+                left join fetch s.movimientoEntrada
+            where s.id = :id
+            """)
+    Optional<EquipoSerial> trazabilidadPorId(@Param("id") Long id);
+
+    /** Seriales disponibles de un equipo con búsqueda parcial, ordenados por serial (selector del préstamo). */
+    @Query("""
+            select s from EquipoSerial s join fetch s.equipo
+            where s.equipo.id = :equipoId
+              and s.habilitado = true
+              and s.estado = edu.pucmm.eict.gec.domain.EstadoEquipo.BUENO
+              and s.prestado = false
+              and lower(s.serial) like lower(concat('%', :texto, '%'))
+            order by s.serial asc
+            """)
+    List<EquipoSerial> buscarDisponiblesPorEquipo(@Param("equipoId") Long equipoId, @Param("texto") String texto,
+                                                 Pageable limite);
 }

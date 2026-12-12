@@ -27,7 +27,7 @@ class E1SeguridadE2ETest extends E2EBase {
         assertThat(page.locator("#dash-grid-vencidos")).isVisible();
         assertThat(page.locator("#aviso-por-vencer")).hasText(Pattern.compile("^Por vencer: \\d+$"));
         assertThat(new Menu(page).entradas()).containsExactly("Dashboard", "Préstamos", "Historial",
-                "Movimientos", "Equipos", "Categorías", "Usuarios");
+                "Movimientos", "Equipos", "Trazabilidad", "Categorías", "Usuarios");
         assertThat(new Menu(page).nombreUsuarioMostrado()).isNotBlank();
         DashboardPage dash = new DashboardPage(page);
         assertThat(dash.activos()).isGreaterThanOrEqualTo(dash.vencidos());

@@ -1,11 +1,20 @@
 package edu.pucmm.eict.gec.service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /** Normalización y validación de textos de entrada (trim; vacío = null). */
 final class Textos {
 
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private Textos() {
+    }
+
+    /** Fecha en formato dd/MM/yyyy. */
+    static String fecha(LocalDate fecha) {
+        return FECHA.format(fecha);
     }
 
     /** Quita espacios extremos; un texto vacío o en blanco pasa a {@code null}. */

@@ -77,7 +77,7 @@ public final class RecibirPrestamoPage {
     public void confirmarAnomaliaConNota(String serial, String nota) {
         vaadin.rellenar("anomalia-nota", nota);
         vaadin.clic("anomalia-confirmar");
-        vaadin.esperarNotificacion("Unidad recibida (resultado: Dañado)");
+        vaadin.esperarNotificacion("Unidad recibida");
         assertThat(page.locator("#anomalia-nota")).hasCount(0);
         vaadin.esperarFila("detalle-grid", "~", serial, "Dañado");
     }

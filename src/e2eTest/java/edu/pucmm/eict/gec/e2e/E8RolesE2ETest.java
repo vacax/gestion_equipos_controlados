@@ -22,7 +22,7 @@ class E8RolesE2ETest extends E2EBase {
     private static final String CLAVE = "ClaveSegura-123";
 
     @Test
-    @DisplayName("E8: un usuario solo con GESTIONAR_PRESTAMO ve únicamente Dashboard/Préstamos/Historial, recibe acceso denegado en el resto y puede crear un préstamo")
+    @DisplayName("E8: un usuario solo con GESTIONAR_PRESTAMO ve únicamente Dashboard/Préstamos/Historial/Trazabilidad, recibe acceso denegado en el resto y puede crear un préstamo")
     void usuarioSoloPrestamos() {
         // El admin prepara el inventario y crea al usuario con un único rol
         entrarComoAdmin();
@@ -38,7 +38,7 @@ class E8RolesE2ETest extends E2EBase {
         Page paginaUsuario = nuevoContextoExtra().newPage();
         Vaadin v = new Vaadin(paginaUsuario);
         new LoginPage(paginaUsuario).entrar(username, CLAVE);
-        assertThat(new Menu(paginaUsuario).entradas()).containsExactly("Dashboard", "Préstamos", "Historial");
+        assertThat(new Menu(paginaUsuario).entradas()).containsExactly("Dashboard", "Préstamos", "Historial", "Trazabilidad");
         assertThat(new Menu(paginaUsuario).nombreUsuarioMostrado()).isEqualTo(username);
         assertThat(paginaUsuario.locator("#aviso-por-vencer")).hasText(Pattern.compile("^Por vencer: \\d+$"));
 

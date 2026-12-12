@@ -22,6 +22,33 @@ public record Pdf(int estado, String tipo, String disposicion, byte[] bytes) {
                 r.headers().getOrDefault("content-disposition", ""), r.body());
     }
 
+    /**
+     * Ejecuta una acción que abre el PDF en una pestaña nueva (p. ej. guardar una entrada) y devuelve ese PDF.
+     * En Chromium headless la pestaña no puede mostrarlo (queda con URL vacía), así que se captura la respuesta
+     * {@code application/pdf} a nivel de contexto y se vuelve a pedir su URL con la sesión de la página.
+     */
+    public static Pdf alAbrirPestana(Page page, Runnable accion) {
+        com.microsoft.playwright.Response[] respuesta = new com.microsoft.playwright.Response[1];
+        java.util.function.Consumer<com.microsoft.playwright.Response> alRecibir = r -> {
+            if (r.headers().getOrDefault("content-type", "").startsWith("application/pdf")) {
+                respuesta[0] = r;
+            }
+        };
+        page.context().onResponse(alRecibir);
+        Page pestana;
+        try {
+            pestana = page.context().waitForPage(accion::run);
+            page.waitForCondition(() -> respuesta[0] != null);
+        } finally {
+            page.context().offResponse(alRecibir);
+        }
+        APIResponse r = page.request().get(respuesta[0].url());
+        Pdf pdf = new Pdf(r.status(), r.headers().getOrDefault("content-type", ""),
+                r.headers().getOrDefault("content-disposition", ""), r.body());
+        pestana.close();
+        return pdf;
+    }
+
     public boolean esPdf() {
         return bytes.length > 4 && new String(bytes, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1).equals("%PDF");
     }

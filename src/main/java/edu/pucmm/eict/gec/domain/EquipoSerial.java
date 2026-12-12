@@ -21,6 +21,11 @@ public class EquipoSerial extends Auditable {
     @Column(nullable = false)
     private boolean generado;
 
+    /** Movimiento de ENTRADA que registró la unidad (R-16). Null en las unidades anteriores a la migración V2. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "movimiento_entrada_id")
+    private Movimiento movimientoEntrada;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EstadoEquipo estado = EstadoEquipo.BUENO;
@@ -54,6 +59,8 @@ public class EquipoSerial extends Auditable {
     public Equipo getEquipo() { return equipo; }
     public String getSerial() { return serial; }
     public boolean isGenerado() { return generado; }
+    public Movimiento getMovimientoEntrada() { return movimientoEntrada; }
+    public void setMovimientoEntrada(Movimiento movimientoEntrada) { this.movimientoEntrada = movimientoEntrada; }
     public EstadoEquipo getEstado() { return estado; }
     public void setEstado(EstadoEquipo estado) { this.estado = estado; }
     public boolean isPrestado() { return prestado; }

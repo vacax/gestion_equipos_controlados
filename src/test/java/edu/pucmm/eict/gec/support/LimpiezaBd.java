@@ -18,6 +18,7 @@ public class LimpiezaBd {
     }
 
     public void limpiar() {
+        jdbc.execute("update equipo_serial set movimiento_entrada_id = null");
         jdbc.execute("delete from prestamo_detalle");
         jdbc.execute("delete from movimiento");
         jdbc.execute("delete from prestamo");

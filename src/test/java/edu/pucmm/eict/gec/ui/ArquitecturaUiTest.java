@@ -49,7 +49,7 @@ class ArquitecturaUiTest {
                 .map(c -> c.getAnnotation(Route.class).value()).toList();
 
         assertThat(rutas).contains("", "login", "categorias", "equipos", "movimientos", "prestamos",
-                "prestamos/nuevo", "prestamos/historial", "usuarios");
+                "prestamos/nuevo", "prestamos/historial", "usuarios", "trazabilidad");
         assertThat(rutas).anyMatch(r -> r.startsWith("prestamos/:id"));
     }
 

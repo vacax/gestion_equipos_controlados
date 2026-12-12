@@ -76,8 +76,53 @@ public final class NuevoPrestamoPage {
         vaadin.elegirCombo("linea-equipo", equipo);
         vaadin.rellenar("linea-cantidad", String.valueOf(cantidad));
         vaadin.clic("linea-cantidad-agregar");
-        vaadin.esperarFila("lineas-grid", "Cantidad", equipo, String.valueOf(cantidad));
+        vaadin.esperarFila("lineas-grid", "Cantidad", equipo, "-", String.valueOf(cantidad));
         return this;
+    }
+
+    /**
+     * Flujo de R-24a: elige el equipo (que requiere serial), comprueba que no se pide cantidad y que aparece el
+     * selector de seriales, elige la unidad entre los seriales disponibles de ese equipo y la agrega.
+     */
+    public NuevoPrestamoPage agregarUnidadDeEquipo(String equipo, String serial) {
+        elegirEquipoConSerial(equipo);
+        vaadin.elegirCombo("linea-unidad", serial);
+        vaadin.clic("linea-unidad-agregar");
+        vaadin.esperarFila("lineas-grid", "Serial", equipo, serial, "1");
+        return this;
+    }
+
+    /** Elige un equipo que requiere serial: la cantidad se oculta y aparece el selector de seriales. */
+    public NuevoPrestamoPage elegirEquipoConSerial(String equipo) {
+        vaadin.elegirCombo("linea-equipo", equipo);
+        assertThat(page.locator("#linea-cantidad")).isHidden();
+        assertThat(page.locator("#linea-cantidad-agregar")).isHidden();
+        assertThat(page.locator("#linea-unidad")).isVisible();
+        assertThat(page.locator("#linea-unidad-agregar")).isVisible();
+        return this;
+    }
+
+    /** Elige un equipo sin serial: se ve la cantidad y no el selector de seriales. */
+    public NuevoPrestamoPage elegirEquipoSinSerial(String equipo) {
+        vaadin.elegirCombo("linea-equipo", equipo);
+        assertThat(page.locator("#linea-cantidad")).isVisible();
+        assertThat(page.locator("#linea-cantidad-agregar")).isVisible();
+        assertThat(page.locator("#linea-unidad")).isHidden();
+        assertThat(page.locator("#linea-unidad-agregar")).isHidden();
+        return this;
+    }
+
+    /** Seriales que ofrece el selector de unidades del equipo elegido (abre la lista y lee las opciones). */
+    public java.util.List<String> serialesOfrecidos() {
+        vaadin.esperarInactivo();
+        vaadin.control("linea-unidad").click();
+        vaadin.esperarInactivo();
+        page.locator("vaadin-combo-box-item:visible").first().waitFor();
+        java.util.List<String> opciones = page.locator("vaadin-combo-box-item:visible").allInnerTexts().stream()
+                .map(String::trim).toList();
+        vaadin.control("linea-unidad").press("Escape");
+        vaadin.esperarInactivo();
+        return opciones;
     }
 
     /** Intenta agregar una cantidad que debe ser rechazada; devuelve el mensaje de error. */

@@ -56,10 +56,12 @@ El acceso denegado a una vista existente muestra su propia página (`#acceso-den
 `equipo-filtro`, `equipo-nuevo`, `equipo-grid`. Por fila: `equipo-editar-<id>`, `equipo-unidades-<id>`,
 `equipo-pendientes-<id>`. Diálogo de formulario: `equipo-nombre`, `equipo-categoria`, `equipo-requiere-serial`,
 `equipo-habilitado`, `equipo-guardar`, `equipo-cancelar`. Diálogo de unidades: grid `unidades-grid`, botón
-`unidades-cerrar`. Diálogo de pendientes (R-44): grid `pendientes-grid`, botón `pendientes-cerrar`.
+`unidades-cerrar`, y por unidad el botón `unidad-traza-<idUnidad>` (cierra el diálogo y abre `trazabilidad/<serial>`). Diálogo de pendientes (R-44): grid `pendientes-grid`, botón `pendientes-cerrar`.
 
 ## Movimientos (`/movimientos`)
-- Lista (paginada en servidor): `movimiento-grid`.
+- Lista (paginada en servidor): `movimiento-grid`. Por fila, `movimiento-constancia-<idMovimiento>`: `<a target=_blank>` con
+  `href` de descarga PDF (constancia de entrada R-63 o de salida R-64). Al registrar una entrada o una salida con éxito la
+  constancia se abre además automáticamente en una pestaña nueva.
 - Entrada: `entrada-abrir`, `entrada-equipo` (ComboBox), `entrada-cantidad` (visible si el equipo **no** requiere serial),
   `entrada-seriales` (TextArea, un serial por línea; visible solo si el equipo requiere serial), `entrada-comentario`,
   `entrada-guardar`, `entrada-cancelar`.
@@ -75,18 +77,32 @@ El acceso denegado a una vista existente muestra su propia página (`#acceso-den
 ## Nuevo préstamo (`/prestamos/nuevo`)
 Datos: `prestamo-nombre`, `prestamo-matricula`, `prestamo-fecha-solicitud`, `prestamo-fecha-limite`,
 `prestamo-observacion`.
-Líneas: `linea-serial` (Enter o `linea-serial-agregar` busca y agrega), `linea-equipo` (ComboBox, "Nombre (N disp.)"),
-`linea-cantidad`, `linea-cantidad-agregar`, `lineas-grid`, `linea-quitar-<indice>` (índice base 0 de la línea en la
+Líneas: `linea-serial` (Enter o `linea-serial-agregar` busca y agrega), `linea-equipo` (ComboBox, "Nombre (N disp.)"; los
+que requieren serial añaden " - requiere serial"), `linea-cantidad` y `linea-cantidad-agregar` (visibles solo si el equipo elegido
+**no** requiere serial o aún no hay equipo), `linea-unidad` (ComboBox con búsqueda parcial de los seriales disponibles **del equipo
+elegido**, sin los ya agregados) y `linea-unidad-agregar` (visibles solo si el equipo elegido **requiere** serial; R-24a), `lineas-grid`
+(columnas: Tipo, Equipo, Serial, Cantidad, Quitar), `linea-quitar-<indice>` (índice base 0 de la línea en la
 lista; se renumera al quitar). Acciones: `prestamo-guardar`, `prestamo-cancelar`.
 Al guardar: notificación "Préstamo No. X registrado", se abre el comprobante en una pestaña nueva y se navega a
 `prestamos/<id>`.
 
 ## Recibir / detalle (`/prestamos/<id>`)
 `prestamo-detalle-info`, `prestamo-estado` (texto exacto `PRESTADO` o `DEVUELTO`), `detalle-grid`. Por fila pendiente:
-`detalle-recibir-<detalleId>`, `detalle-danado-<detalleId>`, `detalle-perdido-<detalleId>`. Diálogo de anomalía:
+`detalle-recibir-<detalleId>`, `detalle-danado-<detalleId>`, `detalle-perdido-<detalleId>`; el serial de cada línea es un
+enlace `detalle-serial-<detalleId>` a `trazabilidad/<serial>`. Diálogo de anomalía:
 `anomalia-nota` (TextArea, obligatoria), `anomalia-confirmar`, `anomalia-cancelar`. Además `recibir-todo`,
 `recibir-todo-confirmar` (botón de confirmación del `ConfirmDialog`), `imprimir-comprobante` (PDF de recepción) y
 `volver`. Si el préstamo no existe: notificación de error y redirección a `prestamos`.
+
+## Trazabilidad (`/trazabilidad` y `/trazabilidad/<serial>`)
+Visible en el menú (`navegacion`, entrada "Trazabilidad") solo para `GESTIONAR_EQUIPO`, `GESTIONAR_PRESTAMO`, `GESTIONAR_MOVIMIENTO` y ADMIN.
+`traza-serial` (TextField; Enter busca), `traza-buscar`. Tras una búsqueda con éxito aparecen: `traza-info` (tarjeta con serial, equipo,
+categoría, estado de la unidad, origen del serial y situación actual), `traza-estado` (texto exacto: "Prestada a <estudiante> (<matrícula>),
+préstamo No. X", "Disponible", "De baja", "De baja (Dañado)", "De baja (Perdido)"), `traza-eventos` (grid; columnas Fecha, Evento, Detalle,
+Usuario, Enlaces; eventos Entrada, Préstamo, Devolución y Salida en orden cronológico) y `traza-imprimir` (`<a target=_blank>` con la ficha
+PDF, R-65). Enlaces por fila, con el índice base 0 del evento en la lista: `traza-prestamo-<i>` (a `prestamos/<id>`, solo con
+`GESTIONAR_PRESTAMO`) y `traza-constancia-<i>` (PDF de la constancia, en eventos Entrada/Salida y solo con `GESTIONAR_MOVIMIENTO`).
+Un serial inexistente muestra una notificación de error "El serial X no existe".
 
 ## Historial (`/prestamos/historial`)
 `historial-filtro`, `historial-estado` (Select: Todos / Prestado / Devuelto), `historial-grid`,

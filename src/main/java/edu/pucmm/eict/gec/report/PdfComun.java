@@ -32,6 +32,7 @@ final class PdfComun {
     static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     static final String UNIVERSIDAD = "Pontificia Universidad Católica Madre y Maestra";
+    static final String ESCUELA = "Escuela de Ing. en Computación y Telecomunicaciones";
     static final String SISTEMA = "Gestión de Equipos Controlados";
     static final String VACIO = "-";
 
@@ -115,6 +116,7 @@ final class PdfComun {
         textos.setBorder(Rectangle.NO_BORDER);
         textos.setVerticalAlignment(Element.ALIGN_MIDDLE);
         textos.addElement(new Paragraph(UNIVERSIDAD, fuente(13, true)));
+        textos.addElement(new Paragraph(ESCUELA, fuente(10.5f, true)));
         textos.addElement(new Paragraph(SISTEMA, fuente(10, false)));
         t.addCell(textos);
 
@@ -158,6 +160,87 @@ final class PdfComun {
         PdfPCell c = new PdfPCell(new Phrase(texto, fuente(8.5f, false)));
         c.setHorizontalAlignment(alineacion);
         c.setPadding(3.5f);
+        return c;
+    }
+
+    /** Etiqueta (negrita, sin borde) de las tablas de datos clave/valor. */
+    static PdfPCell etiqueta(String s) {
+        PdfPCell c = new PdfPCell(new Phrase(s, fuente(9.5f, true)));
+        c.setBorder(Rectangle.NO_BORDER);
+        c.setPaddingBottom(4);
+        return c;
+    }
+
+    /** Valor (sin borde) de las tablas de datos clave/valor. */
+    static PdfPCell valor(String s) {
+        PdfPCell c = new PdfPCell(new Phrase(texto(s), fuente(9.5f, false)));
+        c.setBorder(Rectangle.NO_BORDER);
+        c.setPaddingBottom(4);
+        return c;
+    }
+
+    /** Fila de dos pares etiqueta/valor en una tabla de cuatro columnas. */
+    static void par(PdfPTable t, String e1, String v1, String e2, String v2) {
+        t.addCell(etiqueta(e1));
+        t.addCell(valor(v1));
+        if (e2.isEmpty()) {   // par incompleto: se dejan vacías las dos celdas de la derecha
+            for (int i = 0; i < 2; i++) {
+                PdfPCell vacia = new PdfPCell(new Phrase(""));
+                vacia.setBorder(Rectangle.NO_BORDER);
+                t.addCell(vacia);
+            }
+            return;
+        }
+        t.addCell(etiqueta(e2));
+        t.addCell(valor(v2));
+    }
+
+    /** Fila de un par etiqueta/valor que ocupa todo el ancho de una tabla de cuatro columnas. */
+    static void parAncho(PdfPTable t, String etiqueta, String valor) {
+        t.addCell(etiqueta(etiqueta));
+        PdfPCell v = valor(valor);
+        v.setColspan(3);
+        t.addCell(v);
+    }
+
+    /** Tabla de datos de cuatro columnas (etiqueta, valor, etiqueta, valor). */
+    static PdfPTable tablaDatos() {
+        PdfPTable t = new PdfPTable(new float[] {18, 32, 18, 32});
+        t.setWidthPercentage(100);
+        t.setSpacingAfter(12);
+        return t;
+    }
+
+    /** Tabla con cabecera gris. */
+    static PdfPTable tabla(float[] anchos, String... cabeceras) {
+        PdfPTable t = new PdfPTable(anchos);
+        t.setWidthPercentage(100);
+        t.setHeaderRows(1);
+        for (String h : cabeceras) {
+            t.addCell(celdaCabecera(h, Element.ALIGN_LEFT));
+        }
+        return t;
+    }
+
+    /** Bloque de dos líneas de firma al pie. */
+    static void firmas(Document doc, String izquierda, String derecha) {
+        PdfPTable t = new PdfPTable(new float[] {45, 10, 45});
+        t.setWidthPercentage(100);
+        t.setSpacingBefore(60);
+        t.setKeepTogether(true);
+        t.addCell(firma(izquierda));
+        PdfPCell sep = new PdfPCell(new Phrase(""));
+        sep.setBorder(Rectangle.NO_BORDER);
+        t.addCell(sep);
+        t.addCell(firma(derecha));
+        agregar(doc, t);
+    }
+
+    private static PdfPCell firma(String texto) {
+        PdfPCell c = new PdfPCell(new Phrase(new org.openpdf.text.Chunk(texto, fuente(9.5f, false))));
+        c.setBorder(Rectangle.TOP);
+        c.setPaddingTop(4);
+        c.setHorizontalAlignment(Element.ALIGN_CENTER);
         return c;
     }
 

@@ -241,4 +241,50 @@ class ConsultaPrestamoIT extends AbstractServicioTest {
         assertThat(consulta.contarPorVencer()).isZero();
         assertThat(consulta.listarPorVencer()).isEmpty();
     }
+
+    @Test
+    @DisplayName("R-24a: serialesDisponibles lista solo las unidades disponibles del equipo, con búsqueda parcial y límite")
+    void serialesDisponiblesDeUnEquipo() {
+        Equipo monitor = datos.equipo("Monitor", cable.getCategoria(), true);
+        datos.unidad(monitor, "DELL-B2", EstadoEquipo.BUENO, false, true);
+        datos.unidad(monitor, "DELL-A1", EstadoEquipo.BUENO, false, true);
+        datos.unidad(monitor, "DELL-C3", EstadoEquipo.BUENO, false, true);
+        datos.unidad(monitor, "HP-1", EstadoEquipo.BUENO, false, true);
+        datos.unidad(monitor, "DELL-PRESTADA", EstadoEquipo.BUENO, true, true);
+        datos.unidad(monitor, "DELL-BAJA", EstadoEquipo.BUENO, false, false);
+        datos.unidad(monitor, "DELL-ROTA", EstadoEquipo.DANADO, false, true);
+        datos.unidad(cable, "DELL-OTRO-EQUIPO", true, EstadoEquipo.BUENO, false, true);
+
+        assertThat(consulta.serialesDisponibles(monitor.getId(), "", 10)).extracting(u -> u.serial())
+                .containsExactly("DELL-A1", "DELL-B2", "DELL-C3", "HP-1");
+        assertThat(consulta.serialesDisponibles(monitor.getId(), " dell ", 10)).extracting(u -> u.serial())
+                .containsExactly("DELL-A1", "DELL-B2", "DELL-C3");
+        assertThat(consulta.serialesDisponibles(monitor.getId(), "dell", 2)).hasSize(2);
+        assertThat(consulta.serialesDisponibles(monitor.getId(), null, 1)).hasSize(1);
+        assertThat(consulta.serialesDisponibles(monitor.getId(), "zzz", 10)).isEmpty();
+        assertThat(consulta.serialesDisponibles(monitor.getId(), "", 0)).isEmpty();
+        assertThat(consulta.serialesDisponibles(null, "", 5)).isEmpty();
+        assertThat(consulta.serialesDisponibles(999_999L, "", 5)).isEmpty();
+        assertThat(consulta.serialesDisponibles(monitor.getId(), "A1", 5)).singleElement()
+                .satisfies(u -> assertThat(u.disponible()).isTrue());
+    }
+
+    @Test
+    @DisplayName("R-24a: un equipo deshabilitado no ofrece seriales y el servicio exige GESTIONAR_PRESTAMO")
+    void serialesDisponiblesDeEquipoDeshabilitado() {
+        Equipo monitor = datos.equipo("Monitor", cable.getCategoria(), true);
+        datos.unidad(monitor, "DELL-A1", EstadoEquipo.BUENO, false, true);
+        monitor.setHabilitado(false);
+        datos.equipoGuardar(monitor);
+
+        assertThat(consulta.serialesDisponibles(monitor.getId(), "", 5)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("R-24a: serialesDisponibles se deniega sin GESTIONAR_PRESTAMO")
+    @WithMockUser(username = "mov", roles = "GESTIONAR_MOVIMIENTO")
+    void serialesDisponiblesSinRol() {
+        assertThatThrownBy(() -> consulta.serialesDisponibles(laptop.getId(), "", 5))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
 }
