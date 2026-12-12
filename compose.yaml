@@ -1,0 +1,44 @@
+name: gestion-equipos-controlados
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${GEC_DB_ROOT_PASSWORD:?defina GEC_DB_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: ${GEC_DB_NAME:-gec}
+      MYSQL_USER: ${GEC_DB_USERNAME:-gec}
+      MYSQL_PASSWORD: ${GEC_DB_PASSWORD:?defina GEC_DB_PASSWORD en .env}
+      TZ: America/Santo_Domingo
+    volumes:
+      - gec-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+    image: gestion-equipos-controlados:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GEC_DB_URL: jdbc:mysql://db:3306/${GEC_DB_NAME:-gec}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      GEC_DB_USERNAME: ${GEC_DB_USERNAME:-gec}
+      GEC_DB_PASSWORD: ${GEC_DB_PASSWORD:?defina GEC_DB_PASSWORD en .env}
+      GEC_ADMIN_USERNAME: ${GEC_ADMIN_USERNAME:-admin}
+      GEC_ADMIN_PASSWORD: ${GEC_ADMIN_PASSWORD:?defina GEC_ADMIN_PASSWORD en .env}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
+    ports:
+      - "${GEC_PORT:-8080}:8080"
+
+volumes:
+  gec-db-data:

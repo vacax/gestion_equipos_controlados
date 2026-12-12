@@ -1,104 +1,166 @@
-buildscript {
-    repositories {
-        mavenLocal()
-        maven { url "https://repo.grails.org/grails/core" }
-    }
-    dependencies {
-        classpath "org.grails:grails-gradle-plugin:$grailsVersion"
-        classpath "org.grails.plugins:hibernate5:${gormVersion-".RELEASE"}"
-        classpath "com.bertramlabs.plugins:asset-pipeline-gradle:2.14.8"
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'org.springframework.boot' version '4.1.3'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.vaadin' version '25.3.10'
+}
+
+group = 'edu.pucmm.eict'
+version = '2.0.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
-version "0.1"
-group "gestion_equipos_controlados"
-
-apply plugin:"eclipse"
-apply plugin:"idea"
-apply plugin:"war"
-apply plugin:"org.grails.grails-web"
-apply plugin:"asset-pipeline"
-apply plugin:"org.grails.grails-gsp"
-
-//Incluyendo la opción para generar el war con el ambiente de trabajo
-String env = System.getProperty('grails.env') ?: 'prod'
-war.baseName "${rootProject.name}-${env}"
-
 repositories {
-    mavenLocal()
-    maven { url "https://repo.grails.org/grails/core" }
     mavenCentral()
 }
 
-dependencies {
-    compile "org.springframework.boot:spring-boot-starter-logging"
-    compile "org.springframework.boot:spring-boot-autoconfigure"
-    compile "org.grails:grails-core"
-    compile "org.springframework.boot:spring-boot-starter-actuator"
-    compile "org.springframework.boot:spring-boot-starter-tomcat"
-    compile "org.grails:grails-web-boot"
-    compile "org.grails:grails-logging"
-    compile "org.grails:grails-plugin-rest"
-    compile "org.grails:grails-plugin-databinding"
-    compile "org.grails:grails-plugin-i18n"
-    compile "org.grails:grails-plugin-services"
-    compile "org.grails:grails-plugin-url-mappings"
-    compile "org.grails:grails-plugin-interceptors"
-    compile "org.grails.plugins:cache"
-    compile "org.grails.plugins:async"
-    compile "org.grails.plugins:scaffolding"
-    compile "org.grails.plugins:events"
-    compile "org.grails.plugins:hibernate5"
-    compile "org.hibernate:hibernate-core:5.1.5.Final"
-    compile "org.grails.plugins:gsp"
-    compile 'org.grails.plugins:spring-security-core:3.2.3'
+ext {
+    vaadinVersion = '25.3.10'
+    openPdfVersion = '3.0.7'
+    pdfBoxVersion = '3.0.8'
+    playwrightVersion = '1.65.2'
+}
 
-    console "org.grails:grails-console"
-    profile "org.grails.profiles:web"
-    runtime "org.glassfish.web:el-impl:2.1.2-b03"
-    runtime "com.h2database:h2"
-
-    //base de datos mysql.
-    runtime 'mysql:mysql-connector-java:5.1.34'
-
-    runtime "org.apache.tomcat:tomcat-jdbc"
-    runtime "com.bertramlabs.plugins:asset-pipeline-grails:2.14.8"
-    testCompile "org.grails:grails-gorm-testing-support"
-    testCompile "org.grails:grails-web-testing-support"
-    testCompile "org.grails.plugins:geb:1.1.2"
-    testRuntime "org.seleniumhq.selenium:selenium-chrome-driver:2.47.1"
-    testRuntime "org.seleniumhq.selenium:selenium-htmlunit-driver:2.47.1"
-    testRuntime "net.sourceforge.htmlunit:htmlunit:2.18"
-
-    //libreria de Jasperreport:
-    // https://mvnrepository.com/artifact/net.sf.jasperreports/jasperreports
-    compile('net.sf.jasperreports:jasperreports:6.8.1'){
-        exclude group: 'com.lowagie', module: 'itext' //existe un bug en la librería.
+dependencyManagement {
+    imports {
+        mavenBom "com.vaadin:vaadin-bom:${vaadinVersion}"
     }
-    // https://mvnrepository.com/artifact/com.lowagie/itext
-    compile group: 'com.lowagie', name: 'itext', version: '2.1.7'
-    // https://mvnrepository.com/artifact/net.sf.jasperreports/jasperreports-fonts
-    compile group: 'net.sf.jasperreports', name: 'jasperreports-fonts', version: '6.8.1'
-
-
-
 }
 
-bootRun {
-    jvmArgs('-Dspring.output.ansi.enabled=always')
-    addResources = true
-    String springProfilesActive = 'spring.profiles.active'
-    systemProperty springProfilesActive, System.getProperty(springProfilesActive)
+// Modo de producción de Vaadin: se activa con -Pvaadin.productionMode=true
+// (el Dockerfile lo hace). En desarrollo queda en modo dev (Vite, sin empaquetar).
+vaadin {
+    productionMode = project.hasProperty('vaadin.productionMode') &&
+            project.property('vaadin.productionMode').toString().toBoolean()
 }
 
-tasks.withType(Test) {
-    systemProperty "geb.env", System.getProperty('geb.env')
-    systemProperty "geb.build.reportsDir", reporting.file("geb/integrationTest")
-    systemProperty "webdriver.chrome.driver", System.getProperty('webdriver.chrome.driver')
-    systemProperty "webdriver.gecko.driver", System.getProperty('webdriver.gecko.driver')
+sourceSets {
+    e2eTest {   // src/e2eTest/java y src/e2eTest/resources por convención
+        compileClasspath += sourceSets.main.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+    }
 }
 
-assets {
-    minifyJs = true
-    minifyCss = true
+configurations {
+    e2eTestImplementation.extendsFrom testImplementation
+    e2eTestRuntimeOnly.extendsFrom testRuntimeOnly
 }
+
+dependencies {
+    implementation 'com.vaadin:vaadin-spring-boot-starter'
+
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-mysql'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+
+    // Fase 6 (reportes PDF). Paquete Java real en la 3.x: org.openpdf.* (ya no com.lowagie.*)
+    implementation "com.github.librepdf:openpdf:${openPdfVersion}"
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-mysql'
+    testImplementation "org.apache.pdfbox:pdfbox:${pdfBoxVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Fase 7 (E2E con Playwright; PDFBox y JUnit vienen de testImplementation).
+    e2eTestImplementation "com.microsoft.playwright:playwright:${playwrightVersion}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-parameters'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    finalizedBy 'jacocoTestReport'
+}
+
+tasks.register('e2eTest', Test) {
+    description = 'Pruebas E2E con Playwright contra la app ya levantada (p. ej. en Docker). No forma parte de check.'
+    group = 'verification'
+    testClassesDirs = sourceSets.e2eTest.output.classesDirs
+    classpath = sourceSets.e2eTest.runtimeClasspath
+    useJUnitPlatform()
+    systemProperty 'gec.baseUrl', System.getProperty('gec.baseUrl', 'http://localhost:8080')
+    // Credenciales del admin de la app bajo prueba: solo desde el entorno, sin valor por defecto para la clave.
+    systemProperty 'gec.adminUser', System.getenv('GEC_ADMIN_USERNAME') ?: 'admin'
+    if (System.getenv('GEC_ADMIN_PASSWORD')) {
+        systemProperty 'gec.adminPassword', System.getenv('GEC_ADMIN_PASSWORD')
+    }
+    systemProperty 'gec.artifactsDir', layout.buildDirectory.dir('e2e-artifacts').get().asFile.absolutePath
+    doFirst { delete layout.buildDirectory.dir('e2e-artifacts') }   // evidencia solo de esta ejecución
+    outputs.upToDateWhen { false }   // siempre se ejecutan: dependen de un sistema externo
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'full'
+        showStandardStreams = false
+    }
+    shouldRunAfter 'test'
+}
+
+jacocoTestReport {
+    dependsOn 'test'
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+// Reglas de cobertura (líneas): >= 90 % en los servicios (edu.pucmm.eict.gec.service y subpaquetes)
+// y >= 85 % en los reportes PDF (edu.pucmm.eict.gec.report).
+jacocoTestCoverageVerification {
+    dependsOn 'test'
+    // Se restringe por directorio de clases: 'includes' de una regla BUNDLE no filtra clases (se compara con el nombre del bundle),
+    // por eso cada regla se evalúa en su propia tarea.
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, include: 'edu/pucmm/eict/gec/service/**')
+    }))
+    violationRules {
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.90
+            }
+        }
+    }
+}
+
+tasks.register('jacocoReportCoverageVerification', JacocoCoverageVerification) {
+    description = 'Cobertura mínima de los reportes PDF (edu.pucmm.eict.gec.report).'
+    group = 'verification'
+    dependsOn 'test'
+    executionData.setFrom(tasks.named('test').get().extensions.getByType(JacocoTaskExtension).destinationFile)
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(files(sourceSets.main.output.classesDirs.files.collect {
+        fileTree(dir: it, include: 'edu/pucmm/eict/gec/report/**')
+    }))
+    violationRules {
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.85
+            }
+        }
+    }
+}
+check.dependsOn jacocoReportCoverageVerification
+check.dependsOn jacocoTestCoverageVerification
