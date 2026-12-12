@@ -1,12 +1,32 @@
+# Sistema operativo
 Thumbs.db
 .DS_Store
-.gradle
+
+# Gradle / compilación
+.gradle/
 build/
 out/
-.idea
+
+# IDE
+.idea/
 *.iml
 *.ipr
 *.iws
 .project
-.settings
+.settings/
 .classpath
+.vscode/
+
+# Vaadin (generado por el plugin; package.json, vite.config.ts y tsconfig.json sí se versionan si aparecen)
+node_modules/
+src/main/frontend/generated/
+src/main/bundles/
+vite.generated.ts
+.vaadin/
+frontend/generated/
+pnpm-lock.yaml.bak
+
+# Secretos y logs
+.env
+*.log
+hs_err_pid*

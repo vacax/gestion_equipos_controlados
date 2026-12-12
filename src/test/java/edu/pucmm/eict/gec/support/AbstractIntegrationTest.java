@@ -1,0 +1,36 @@
+package edu.pucmm.eict.gec.support;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.testcontainers.mysql.MySQLContainer;
+
+/**
+ * Base de las pruebas de integración: un único contenedor MySQL 8.4 compartido por todas las clases
+ * (se arranca una vez y lo apaga Ryuk al terminar la JVM) y un único contexto de Spring.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@Import(TestClockConfig.class)
+public abstract class AbstractIntegrationTest {
+
+    @ServiceConnection
+    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
+            .withDatabaseName("gec")
+            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci");
+
+    static {
+        MYSQL.start();
+    }
+
+    @Autowired
+    protected MutableClock reloj;
+
+    @BeforeEach
+    void restablecerReloj() {
+        reloj.fijar(TestClockConfig.INICIO);
+    }
+}

@@ -1,0 +1,125 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'org.springframework.boot' version '4.1.3'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.vaadin' version '25.3.10'
+}
+
+group = 'edu.pucmm.eict'
+version = '2.0.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    vaadinVersion = '25.3.10'
+    openPdfVersion = '3.0.7'
+    pdfBoxVersion = '3.0.8'
+    playwrightVersion = '1.65.2'
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "com.vaadin:vaadin-bom:${vaadinVersion}"
+    }
+}
+
+// Modo de producción de Vaadin: se activa con -Pvaadin.productionMode=true
+// (el Dockerfile lo hace). En desarrollo queda en modo dev (Vite, sin empaquetar).
+vaadin {
+    productionMode = project.hasProperty('vaadin.productionMode') &&
+            project.property('vaadin.productionMode').toString().toBoolean()
+}
+
+sourceSets {
+    e2eTest {
+        java.srcDir 'src/e2eTest/java'
+        resources.srcDir 'src/e2eTest/resources'
+        compileClasspath += sourceSets.main.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+    }
+}
+
+configurations {
+    e2eTestImplementation.extendsFrom testImplementation
+    e2eTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+    implementation 'com.vaadin:vaadin-spring-boot-starter'
+
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-mysql'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+
+    // Fase 6 (reportes PDF). Paquete Java real en la 3.x: org.openpdf.* (ya no com.lowagie.*)
+    implementation "com.github.librepdf:openpdf:${openPdfVersion}"
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-mysql'
+    testImplementation "org.apache.pdfbox:pdfbox:${pdfBoxVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Fase 7 (E2E). Aún sin uso.
+    e2eTestImplementation "com.microsoft.playwright:playwright:${playwrightVersion}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-parameters'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    finalizedBy 'jacocoTestReport'
+}
+
+tasks.register('e2eTest', Test) {
+    description = 'Pruebas E2E con Playwright contra la app ya levantada (p. ej. en Docker). No forma parte de check.'
+    group = 'verification'
+    testClassesDirs = sourceSets.e2eTest.output.classesDirs
+    classpath = sourceSets.e2eTest.runtimeClasspath
+    useJUnitPlatform()
+    systemProperty 'gec.baseUrl', System.getProperty('gec.baseUrl', 'http://localhost:8080')
+    shouldRunAfter 'test'
+}
+
+jacocoTestReport {
+    dependsOn 'test'
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+// Fase 4: activar la regla de cobertura del 90 % sobre los servicios.
+// tasks.named('jacocoTestCoverageVerification') { ... } y check.dependsOn(...)
+//
+// jacocoTestCoverageVerification {
+//     violationRules {
+//         rule {
+//             element = 'BUNDLE'
+//             includes = ['edu.pucmm.eict.gec.service.*']
+//             limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.90 }
+//         }
+//     }
+// }
+// check.dependsOn jacocoTestCoverageVerification
