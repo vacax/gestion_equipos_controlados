@@ -41,10 +41,48 @@ Documentación: [`PLAN_MIGRACION.md`](PLAN_MIGRACION.md) (plan por fases) y
 
 ```bash
 ./gradlew clean check      # pruebas unitarias y de integración (Testcontainers levanta mysql:8.4) + informe JaCoCo
-./gradlew e2eTest          # pruebas Playwright (fase 7), aparte de `check`; usa -Dgec.baseUrl=http://localhost:8080
+scripts/e2e.sh             # pruebas Playwright (fase 7), aparte de `check`: levanta y destruye su propio stack Docker
 ```
 
 El informe de cobertura queda en `build/reports/jacoco/test/html/index.html`.
+
+### Pruebas end-to-end
+
+Las pruebas E2E (Playwright para Java + Chromium headless, `src/e2eTest/java`) recorren los procesos de negocio contra la
+aplicación real: seguridad (E1), catálogos (E2), inventario (E3), nuevo préstamo (E4), recepción (E5), reglas (E6),
+reportes PDF (E7) y roles (E8). **No forman parte de `check`**.
+
+```bash
+scripts/e2e.sh                          # todo: levanta el stack, corre las pruebas y lo destruye
+scripts/e2e.sh --tests '*E5*'           # argumentos extra para gradle (una sola clase)
+GEC_E2E_NO_BUILD=1 scripts/e2e.sh       # reutiliza la imagen ya construida
+```
+
+El script usa el proyecto de Compose `gec-e2e` y el puerto `18080` (no choca con un stack de desarrollo en el 8080),
+genera credenciales aleatorias solo en el entorno del proceso (no toca `.env`), espera `docker compose up --wait`, ejecuta
+`./gradlew e2eTest -Dgec.baseUrl=http://localhost:18080`, guarda el log de la app en `build/e2e-artifacts/app.log` y,
+pase lo que pase (trap), hace `docker compose -p gec-e2e down -v`. Devuelve el código de salida de las pruebas.
+
+Contra una app ya levantada (p. ej. el stack de desarrollo):
+
+```bash
+GEC_ADMIN_USERNAME=admin GEC_ADMIN_PASSWORD='<clave>' ./gradlew e2eTest -Dgec.baseUrl=http://localhost:8080
+```
+
+- La contraseña del administrador **solo** se lee de `GEC_ADMIN_PASSWORD` (propiedad `gec.adminPassword`); no hay valor
+  por defecto. El usuario por defecto es `admin` (`GEC_ADMIN_USERNAME`).
+- Cada prueba crea sus propios datos con nombres únicos (sufijo aleatorio), así que pueden correr en cualquier orden,
+  repetidas sobre la misma BD y en paralelo. Solo se depende del administrador inicial.
+- Se ejecuta una clase por hilo, con un máximo de 3 (`src/e2eTest/resources/junit-platform.properties`); dentro de cada
+  clase las pruebas son secuenciales.
+- Si una prueba falla se guardan en `build/e2e-artifacts/<Clase>/<prueba>/` la traza de Playwright (`traza.zip`, se abre
+  con `npx playwright show-trace traza.zip` o en https://trace.playwright.dev), una captura por pestaña y `error.txt`.
+  Si pasa, no se guarda nada.
+- Chromium: Playwright lo descarga la primera vez en `~/.cache/ms-playwright`. En el host de desarrollo (Ubuntu) lanza
+  sin instalar nada (el aviso de bibliotecas faltantes `libevent`/`libavif`/`libmanette` solo afecta a WebKit/Firefox). Si
+  en otra máquina faltaran bibliotecas del sistema y no hubiera `sudo`, ejecute la tarea dentro del contenedor oficial
+  `mcr.microsoft.com/playwright/java:v1.65.2-noble` con `--network host` montando el repositorio y un JDK 25 (la etiqueta
+  existe; esta alternativa no hizo falta aquí y no se ha ejercitado).
 
 ## Ejecución con Docker
 

@@ -40,9 +40,7 @@ vaadin {
 }
 
 sourceSets {
-    e2eTest {
-        java.srcDir 'src/e2eTest/java'
-        resources.srcDir 'src/e2eTest/resources'
+    e2eTest {   // src/e2eTest/java y src/e2eTest/resources por convención
         compileClasspath += sourceSets.main.output + sourceSets.test.output
         runtimeClasspath += sourceSets.main.output + sourceSets.test.output
     }
@@ -78,7 +76,7 @@ dependencies {
     testImplementation "org.apache.pdfbox:pdfbox:${pdfBoxVersion}"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-    // Fase 7 (E2E). Aún sin uso.
+    // Fase 7 (E2E con Playwright; PDFBox y JUnit vienen de testImplementation).
     e2eTestImplementation "com.microsoft.playwright:playwright:${playwrightVersion}"
 }
 
@@ -99,6 +97,19 @@ tasks.register('e2eTest', Test) {
     classpath = sourceSets.e2eTest.runtimeClasspath
     useJUnitPlatform()
     systemProperty 'gec.baseUrl', System.getProperty('gec.baseUrl', 'http://localhost:8080')
+    // Credenciales del admin de la app bajo prueba: solo desde el entorno, sin valor por defecto para la clave.
+    systemProperty 'gec.adminUser', System.getenv('GEC_ADMIN_USERNAME') ?: 'admin'
+    if (System.getenv('GEC_ADMIN_PASSWORD')) {
+        systemProperty 'gec.adminPassword', System.getenv('GEC_ADMIN_PASSWORD')
+    }
+    systemProperty 'gec.artifactsDir', layout.buildDirectory.dir('e2e-artifacts').get().asFile.absolutePath
+    doFirst { delete layout.buildDirectory.dir('e2e-artifacts') }   // evidencia solo de esta ejecución
+    outputs.upToDateWhen { false }   // siempre se ejecutan: dependen de un sistema externo
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'full'
+        showStandardStreams = false
+    }
     shouldRunAfter 'test'
 }
 

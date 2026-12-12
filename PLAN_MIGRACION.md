@@ -5,6 +5,20 @@
 
 ---
 
+## Estado (2026-12-12)
+
+| Fase | Estado | Validación de Opus |
+|---|---|---|
+| 0 Preparación | ✅ | Especificación en `docs/especificacion.md`; tag `grails-3.3.8-final` |
+| 1–3 Estructura, BD, seguridad | ✅ | `clean check` propio; esquema, secretos y Docker revisados |
+| 4 Servicios | ✅ | 99,5 % de cobertura en `service`; concurrencia revisada |
+| 6 Reportes | ✅ | PDFs revisados como imagen |
+| 5 Vistas | ✅ | Capturas revisadas; devueltas 3 correcciones (acciones cortadas, 404 en blanco, encabezado móvil) |
+| 7 E2E Playwright | ✅ | 18 escenarios; `scripts/e2e.sh` corrido por Opus en verde |
+| 8 Despliegue | ⏳ | Pendiente de definir el servidor |
+
+Totales: 204 pruebas unitarias y de integración (`./gradlew clean check`) + 18 E2E (`scripts/e2e.sh`).
+
 ## 1. Análisis del sistema actual
 
 ### 1.1 Stack actual
