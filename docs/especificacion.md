@@ -54,6 +54,8 @@ Se obtienen con consultas agregadas en el repositorio (una sola consulta para el
 **Salida (baja)** `registrarSalida(equipoSerialId, comentario)`:
 - **[R-14]** La unidad debe existir, estar habilitada y **no prestada** → si no, error.
 - **[R-15]** La unidad queda con `habilitado = false` y se registra un Movimiento SALIDA (cantidad 1, con la unidad y el comentario). El comentario es obligatorio (motivo de la baja).
+- **[R-16]** *(mejora 2026-12-12)* Cada unidad guarda el movimiento de **entrada** que la registró (`equipo_serial.movimiento_entrada_id`, FK, nullable solo para las unidades anteriores a la migración V2). Así la constancia de entrada lista exactamente sus seriales.
+- **[R-17]** *(mejora 2026-12-12)* Todo movimiento tiene su **constancia en PDF** (ver R-63 y R-64). Al registrar una entrada o una salida se abre la constancia en una pestaña nueva, y cada fila del historial de movimientos permite reimprimirla. La constancia de una SALIDA automática por daño o pérdida (R-32) también se puede imprimir desde ahí.
 
 **Consultas**: listado de movimientos (más recientes primero) con equipo, serial (si aplica), tipo, cantidad, comentario, usuario y fecha; listado de unidades por equipo con su estado.
 
@@ -64,7 +66,8 @@ Se obtienen con consultas agregadas en el repositorio (una sola consulta para el
 - **[R-21]** `fechaSolicitud` ≤ hoy (puede ser pasada: registro manual de préstamos anteriores). Por defecto, hoy.
 - **[R-22]** `fechaLimite` ≥ `fechaSolicitud`. Puede ser anterior a hoy; ese préstamo nace vencido (registro manual).
 - **[R-23]** Línea por serial: el serial debe existir y corresponder a una unidad disponible (habilitada, BUENO, no prestada). El mismo serial no puede aparecer dos veces en la solicitud.
-- **[R-24]** Línea por cantidad: el equipo debe estar habilitado y tener suficientes unidades disponibles, **descontando** las unidades del mismo equipo ya tomadas por otras líneas de la misma solicitud. El sistema elige las unidades disponibles (las de menor id primero). Nunca elige unidades deshabilitadas, dañadas, perdidas o prestadas (corrige D2).
+- **[R-24a]** *(mejora 2026-12-12)* **Equipos con serial (`requiereSerial = true`) solo se prestan por serial**: hay que indicar la unidad exacta que se entrega. Una línea por cantidad de un equipo con serial se rechaza ("El equipo X requiere indicar el serial de cada unidad"). Las líneas por cantidad son solo para equipos sin serial.
+- **[R-24]** Línea por cantidad (solo equipos sin serial): el equipo debe estar habilitado y tener suficientes unidades disponibles, **descontando** las unidades del mismo equipo ya tomadas por otras líneas de la misma solicitud. El sistema elige las unidades disponibles (las de menor id primero). Nunca elige unidades deshabilitadas, dañadas, perdidas o prestadas (corrige D2).
 - **[R-25]** Resultado: un `Prestamo` con `estado = PRESTADO` y un `PrestamoDetalle` por unidad (`entregadoPor` = usuario actual). Cada unidad queda `prestado = true`. Todo en una transacción: si algo falla, no queda nada guardado.
 - **[R-26]** Concurrencia: si dos préstamos intentan tomar la misma unidad, uno se completa y el otro falla con un `ReglaNegocioException` del tipo "El equipo X ya no está disponible, intente de nuevo" (por `@Version` / bloqueo optimista). Nunca puede quedar una unidad en dos préstamos activos.
 
@@ -83,6 +86,7 @@ Se obtienen con consultas agregadas en el repositorio (una sola consulta para el
 - **[R-43]** Historial = todos los préstamos, con filtro por texto (nombre o matrícula) y por estado; paginado en el servidor.
 - **[R-44]** Pendientes por equipo = detalles no devueltos cuyas unidades son de ese equipo, con estudiante, matrícula, serial y fecha límite.
 - **[R-45]** Buscar por serial: dado un serial, decir si está disponible y, si está prestado, en qué préstamo.
+- **[R-46]** *(mejora 2026-12-12)* **Trazabilidad de una unidad**: dado un serial (o el id de la unidad), devolver sus datos (equipo, categoría, serial, estado, si está prestada, si está de baja) y la **línea de tiempo completa**, ordenada por fecha: la entrada (fecha, usuario, comentario, número de movimiento), cada préstamo (número, estudiante, matrícula, fecha de solicitud, fecha límite, entregado por, y si ya volvió: fecha de devolución, recibido por, resultado y nota) y la salida o baja si la hubo (fecha, usuario, motivo, número de movimiento). Si está prestada, se indica quién la tiene ahora. Acceso: `GESTIONAR_EQUIPO`, `GESTIONAR_PRESTAMO` o `GESTIONAR_MOVIMIENTO` (y ADMIN).
 
 ## 5. Usuarios y seguridad
 
@@ -97,10 +101,13 @@ Se obtienen con consultas agregadas en el repositorio (una sola consulta para el
 
 ## 6. Reportes (PDF, OpenPDF)
 
-Todos llevan encabezado con el logo de la PUCMM (`src/main/resources/logopucmm.png`), el título "Gestión de Equipos Controlados" y la fecha de generación.
+Todos llevan encabezado con el logo de la PUCMM (`src/main/resources/logopucmm.png`), "Pontificia Universidad Católica Madre y Maestra", debajo **"Escuela de Ing. en Computación y Telecomunicaciones"** *(mejora 2026-12-12)*, luego "Gestión de Equipos Controlados", el título del documento y la fecha de generación.
 - **[R-60]** Comprobante de préstamo: número de préstamo, estudiante, matrícula, fecha de solicitud, fecha límite, observación y una tabla con equipo, serial y estado; al pie, líneas de firma "Entregado por" y "Recibido por (estudiante)".
 - **[R-61]** Comprobante de recepción: lo mismo, más, por cada unidad, si fue devuelta, el resultado, quién la recibió, la fecha y la nota.
 - **[R-62]** Listado de préstamos: título "Préstamos Activos" o "Préstamos Vencidos"; columnas: número, estudiante, matrícula, fecha de solicitud, fecha límite, días de atraso (en vencidos) y cantidad de unidades pendientes.
+- **[R-63]** *(mejora 2026-12-12)* **Constancia de entrada de equipos**: "Constancia de Entrada No. <id del movimiento>", fecha y hora, registrado por, equipo, categoría, cantidad, comentario y una tabla con **todos los seriales** registrados en esa entrada (indicando si son de fabricante o generados). Al pie, firmas "Entregado por" y "Recibido por (<usuario>)".
+- **[R-64]** *(mejora 2026-12-12)* **Constancia de salida de equipos**: "Constancia de Salida No. <id>", fecha y hora, registrado por, equipo, categoría, serial, estado de la unidad (Bueno/Dañado/Perdido), motivo. Si la salida viene de un préstamo (daño o pérdida), muestra el préstamo, el estudiante y la matrícula. Al pie, firmas "Autorizado por" y "Registrado por (<usuario>)".
+- **[R-65]** *(mejora 2026-12-12)* **Ficha de trazabilidad de una unidad** (PDF): los datos y la línea de tiempo de R-46.
 
 ## 7. Pantallas
 
@@ -110,9 +117,10 @@ Todos llevan encabezado con el logo de la PUCMM (`src/main/resources/logopucmm.p
 | `` (raíz) | Dashboard | Tarjetas: equipos, unidades disponibles, préstamos activos y vencidos; tabla con los 5 vencidos (enlace a recibir) |
 | `categorias` | Categorías | Grid + diálogo crear/editar |
 | `equipos` | Equipos | Grid (nombre, categoría, requiere serial, total, disponible, prestado, habilitado) con filtro de texto; diálogo crear/editar; acción "Unidades" (lista de unidades y su estado) y "Préstamos pendientes" |
-| `movimientos` | Movimientos | Grid del historial; botones "Registrar entrada" (diálogo: equipo; si requiere serial, campo para pegar un serial por línea; si no, cantidad) y "Registrar salida" (diálogo: buscar unidad disponible por serial o equipo + motivo) |
+| `movimientos` | Movimientos | Grid del historial con acción "Constancia" por fila (R-17); botones "Registrar entrada" (diálogo: equipo; si requiere serial, campo para pegar un serial por línea; si no, cantidad) y "Registrar salida" (diálogo: buscar unidad disponible por serial o equipo + motivo). Tras registrar, abre la constancia |
 | `prestamos` | Préstamos activos | Grid con filtro; marca visual de vencidos; acciones Recibir e Imprimir; botones "Nuevo préstamo", "Imprimir activos", "Imprimir vencidos" |
-| `prestamos/nuevo` | Nuevo préstamo | Datos del estudiante, fechas (solicitud editable, límite), observación; agregar línea por serial (campo + Enter) o por equipo + cantidad (ComboBox con disponibles); grid de líneas con quitar; Guardar → abre el comprobante y vuelve a la lista |
+| `prestamos/nuevo` | Nuevo préstamo | Datos del estudiante, fechas (solicitud editable, límite), observación. Para agregar equipos: **elegir el equipo** (ComboBox con disponibles); si el equipo **requiere serial**, aparece un ComboBox con los **seriales disponibles de ese equipo** (con búsqueda) y se agrega esa unidad exacta; si **no** requiere serial, aparece la cantidad. Se mantiene además el campo de serial directo (para escribir o escanear) + Enter. Grid de líneas con quitar; Guardar → abre el comprobante y vuelve a la lista (R-24a) |
+| `trazabilidad` (y `trazabilidad/:serial`) | Trazabilidad | *(mejora 2026-12-12)* Búsqueda por serial; datos de la unidad, quién la tiene ahora y la línea de tiempo (R-46); botón "Imprimir ficha" (R-65). Accesible también desde el diálogo "Unidades" de Equipos (acción por unidad) y desde el detalle de un préstamo (enlace en cada serial) |
 | `prestamos/:id` | Recibir / detalle | Datos del préstamo; grid de unidades con estado; por fila pendiente: "Recibir", "Dañado", "Perdido" (los dos últimos con `ConfirmDialog` y nota obligatoria); "Recibir todo"; "Imprimir comprobante" |
 | `prestamos/historial` | Historial | Grid paginado con filtro por texto y estado |
 | `usuarios` | Usuarios | Grid + diálogo crear/editar (roles en `CheckboxGroup`) |
