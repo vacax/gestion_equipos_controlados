@@ -110,16 +110,22 @@ jacocoTestReport {
     }
 }
 
-// Fase 4: activar la regla de cobertura del 90 % sobre los servicios.
-// tasks.named('jacocoTestCoverageVerification') { ... } y check.dependsOn(...)
-//
-// jacocoTestCoverageVerification {
-//     violationRules {
-//         rule {
-//             element = 'BUNDLE'
-//             includes = ['edu.pucmm.eict.gec.service.*']
-//             limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.90 }
-//         }
-//     }
-// }
-// check.dependsOn jacocoTestCoverageVerification
+// Regla de cobertura: al menos 90 % de líneas en los servicios (edu.pucmm.eict.gec.service y subpaquetes).
+jacocoTestCoverageVerification {
+    dependsOn 'test'
+    // Se restringe por directorio de clases: 'includes' de una regla BUNDLE no filtra clases (se compara con el nombre del bundle).
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, include: 'edu/pucmm/eict/gec/service/**')
+    }))
+    violationRules {
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.90
+            }
+        }
+    }
+}
+check.dependsOn jacocoTestCoverageVerification

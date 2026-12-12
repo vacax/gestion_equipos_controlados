@@ -26,6 +26,11 @@ public abstract class AbstractIntegrationTest {
         MYSQL.start();
     }
 
+    /** Conexión como root al contenedor: para observar bloqueos (information_schema) en pruebas de concurrencia. */
+    protected static java.sql.Connection conexionRoot() throws java.sql.SQLException {
+        return java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
+    }
+
     @Autowired
     protected MutableClock reloj;
 

@@ -1,5 +1,6 @@
 package edu.pucmm.eict.gec.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,4 +33,14 @@ public interface PrestamoDetalleRepository extends JpaRepository<PrestamoDetalle
             where d.equipoSerial.id = :serialId and d.devuelto = false
             """)
     Optional<PrestamoDetalle> pendientePorSerial(@Param("serialId") Long serialId);
+
+    /** Total y pendientes de varios préstamos en UNA consulta (evita N+1 en los listados). */
+    @Query("""
+            select new edu.pucmm.eict.gec.repository.ConteoDetalles(
+                d.prestamo.id, count(d), count(case when d.devuelto = false then 1 end))
+            from PrestamoDetalle d
+            where d.prestamo.id in :ids
+            group by d.prestamo.id
+            """)
+    List<ConteoDetalles> conteosPorPrestamo(@Param("ids") Collection<Long> ids);
 }

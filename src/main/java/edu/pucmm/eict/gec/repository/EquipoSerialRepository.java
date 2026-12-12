@@ -52,7 +52,7 @@ public interface EquipoSerialRepository extends JpaRepository<EquipoSerial, Long
 
     /** Búsqueda parcial de seriales de unidades disponibles (para el selector de bajas). */
     @Query("""
-            select s from EquipoSerial s
+            select s from EquipoSerial s join fetch s.equipo
             where s.habilitado = true and s.prestado = false
               and lower(s.serial) like lower(concat('%', :texto, '%'))
             order by s.serial asc
@@ -69,4 +69,17 @@ public interface EquipoSerialRepository extends JpaRepository<EquipoSerial, Long
             where equipo_id = :equipoId and generado = true
             """, nativeQuery = true)
     long mayorSecuenciaGenerada(@Param("equipoId") Long equipoId);
+
+    /** true si el equipo ya tiene alguna unidad (incluidas las bajas): R-04. */
+    boolean existsByEquipoId(Long equipoId);
+
+    /** Unidades disponibles de equipos habilitados (tarjeta del dashboard). */
+    @Query("""
+            select count(s) from EquipoSerial s
+            where s.equipo.habilitado = true
+              and s.habilitado = true
+              and s.estado = edu.pucmm.eict.gec.domain.EstadoEquipo.BUENO
+              and s.prestado = false
+            """)
+    long contarDisponiblesDeEquiposHabilitados();
 }

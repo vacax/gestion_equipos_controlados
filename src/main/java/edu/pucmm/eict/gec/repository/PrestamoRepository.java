@@ -7,10 +7,13 @@ import java.util.Optional;
 import edu.pucmm.eict.gec.domain.EstadoPrestamo;
 import edu.pucmm.eict.gec.domain.Prestamo;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -69,4 +72,12 @@ public interface PrestamoRepository extends JpaRepository<Prestamo, Long> {
                    or lower(p.matriculaEstudiante) like lower(concat('%', :texto, '%')))
             """)
     Page<Prestamo> historial(@Param("texto") String texto, @Param("estado") EstadoPrestamo estado, Pageable pageable);
+
+    /**
+     * Carga el préstamo incrementando su versión al confirmar: serializa las recepciones simultáneas
+     * del mismo préstamo (si no, dos recepciones de detalles distintos podrían dejarlo en PRESTADO con todo devuelto).
+     */
+    @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
+    @Query("select p from Prestamo p where p.id = :id")
+    Optional<Prestamo> findParaActualizar(@Param("id") Long id);
 }

@@ -28,8 +28,16 @@ public class Datos {
         return categorias.save(new CategoriaEquipo(nombre));
     }
 
+    public CategoriaEquipo categoriaGuardar(CategoriaEquipo categoria) {
+        return categorias.save(categoria);
+    }
+
     public Equipo equipo(String nombre, CategoriaEquipo categoria, boolean requiereSerial) {
         return equipos.save(new Equipo(nombre, categoria, requiereSerial));
+    }
+
+    public Equipo equipoGuardar(Equipo equipo) {
+        return equipos.save(equipo);
     }
 
     public EquipoSerial unidad(Equipo equipo, String serial, EstadoEquipo estado, boolean prestado, boolean habilitado) {
