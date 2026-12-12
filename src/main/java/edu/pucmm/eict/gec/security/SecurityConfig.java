@@ -26,7 +26,11 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll());
-        http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer.loginView(LoginView.class));
+        // Las rutas desconocidas las rechaza el router de Vaadin (página 404 amigable), no Spring con un 403 vacío.
+        // Siguen exigiendo sesión (anónimo -> login) y cada vista conserva su control de acceso por rol.
+        http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer
+                .loginView(LoginView.class)
+                .anyRequest(auth -> auth.authenticated()));
         return http.build();
     }
 

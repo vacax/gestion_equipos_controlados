@@ -1,5 +1,6 @@
 package edu.pucmm.eict.gec.ui;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.html.Header;
@@ -12,19 +13,30 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.sidenav.SideNavItem;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
+import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
 import edu.pucmm.eict.gec.domain.Rol;
 import edu.pucmm.eict.gec.security.SecurityUtils;
+import edu.pucmm.eict.gec.service.ConsultaPrestamoService;
+
+import jakarta.annotation.security.PermitAll;
 
 /** Estructura común: encabezado con logo y nombre del sistema, menú de usuario y navegación lateral por rol. */
-public class MainLayout extends AppLayout {
+@PermitAll
+public class MainLayout extends AppLayout implements AfterNavigationObserver {
 
     private final transient AuthenticationContext authenticationContext;
+    private final transient ConsultaPrestamoService consultas;
+    private final Span avisoTexto = new Span();
+    private Component aviso;
 
-    public MainLayout(AuthenticationContext authenticationContext) {
+    public MainLayout(AuthenticationContext authenticationContext, ConsultaPrestamoService consultas) {
         this.authenticationContext = authenticationContext;
+        this.consultas = consultas;
         setPrimarySection(Section.DRAWER);
         addHeader();
         addToDrawer(crearNavegacion());
@@ -36,16 +48,46 @@ public class MainLayout extends AppLayout {
         logo.setWidth("40px");
 
         Span titulo = new Span("Gestión de Equipos Controlados");
-        titulo.addClassNames(LumoUtility.FontSize.LARGE, LumoUtility.FontWeight.SEMIBOLD);
+        titulo.addClassNames(LumoUtility.FontSize.LARGE, LumoUtility.FontWeight.SEMIBOLD, LumoUtility.Display.HIDDEN,
+                LumoUtility.Display.Breakpoint.Medium.FLEX);
 
         HorizontalLayout marca = new HorizontalLayout(logo, titulo);
         marca.setAlignItems(FlexComponent.Alignment.CENTER);
 
-        Header header = new Header(new DrawerToggle(), marca, crearMenuUsuario());
+        aviso = crearAviso();
+        HorizontalLayout derecha = new HorizontalLayout(aviso, crearMenuUsuario());
+        derecha.setAlignItems(FlexComponent.Alignment.CENTER);
+        Header header = new Header(new DrawerToggle(), marca, derecha);
         header.addClassNames(LumoUtility.Display.FLEX, LumoUtility.AlignItems.CENTER,
                 LumoUtility.JustifyContent.BETWEEN, LumoUtility.Width.FULL,
                 LumoUtility.Padding.Horizontal.MEDIUM);
         addToNavbar(header);
+    }
+
+    /** Insignia con los préstamos por vencer (R-42); es un enlace a Préstamos solo si el rol lo permite. */
+    private Component crearAviso() {
+        Insignia.tema(avisoTexto, "badge contrast");
+        avisoTexto.addClassNames(LumoUtility.Whitespace.NOWRAP);
+        avisoTexto.setText("Por vencer: 0");
+        if (SecurityUtils.tieneRol(Rol.GESTIONAR_PRESTAMO)) {
+            RouterLink enlace = new RouterLink();
+            enlace.setRoute(PrestamosView.class);
+            enlace.add(avisoTexto);
+            enlace.getElement().setAttribute("title","Préstamos activos que vencen en los próximos "
+                    + ConsultaPrestamoService.DIAS_POR_VENCER + " días");
+            enlace.setId("aviso-por-vencer");
+            return enlace;
+        }
+        avisoTexto.setId("aviso-por-vencer");
+        return avisoTexto;
+    }
+
+    @Override
+    public void afterNavigation(AfterNavigationEvent event) {
+        long n = consultas.contarPorVencer();
+        avisoTexto.setText("Por vencer: " + n);
+        Insignia.tema(avisoTexto, n > 0 ? "badge warning" : "badge contrast");
+        aviso.getElement().setAttribute("data-cantidad", String.valueOf(n));
     }
 
     private MenuBar crearMenuUsuario() {
